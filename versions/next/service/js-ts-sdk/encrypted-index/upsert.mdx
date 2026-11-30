@@ -33,7 +33,7 @@ Each item can contain:
 | `contents` | `string` or bytes (`Uint8Array`, `Buffer`) | No | Encrypted before storage. |
 | `metadata` | `object` | No | Key-value pairs for filtering. |
 
-Strings in `contents` are stored as-is; bytes are base64-encoded first. [`get()`](./get) always returns `contents` as a `string`, so bytes come back as their base64 text.
+Strings in `contents` are stored as-is; bytes are sent as their UTF-8 text. Both must be valid UTF-8 — strings with lone surrogates or bytes that aren't valid UTF-8 are rejected with `CyborgDBValidationError` before the request is sent. [`get()`](./get) returns `contents` as that same UTF-8 `string`.
 
 <Tip>Dates in `metadata` can be passed as `Date` objects or as epoch milliseconds. The SDK converts `Date` instances to epoch ms before sending so range filters work on them. See [Dates](../types#dates).</Tip>
 

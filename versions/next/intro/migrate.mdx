@@ -105,7 +105,8 @@ pip install "cyborgdb-migrate[all]"
     index_name = "my-cyborgdb-index"
     create_index = true                      # set false to migrate into an existing index
     # kms_name = "aws-kms"                   # use a KMS-backed key instead of a generated one
-    # index_key = "hex-encoded-key"          # existing non-KMS index: its key (or key_file)
+    # index_key = "hex-encoded-key"          # create or load under a key you already hold (or key_file)
+    # key_file = "/path/to/keyfile"          # read the key from this file; on create, save the generated key here
     # storage_precision = "float16"          # float32 (default) | float16 | tq12 | tq8 | tq6 | tq4
 
     # Full-text (BM25) search — fixed at index creation, immutable afterward.
@@ -141,6 +142,20 @@ pip install "cyborgdb-migrate[all]"
     ```
   </Step>
 </Steps>
+
+---
+
+## Index-Key Handling (Headless, Create)
+
+When `create_index = true` and no `kms_name` is set, the headless CLI resolves the index key in this order:
+
+1. `index_key` — the index is created under that hex-encoded key; nothing is generated.
+2. `key_file` set and the file exists — the key is read from that file.
+3. Otherwise a new key is generated and saved as hex with mode `0600` to `key_file` if set, else to `./cyborgdb-migrate-checkpoints/<index_name>.key`. This happens with `--quiet` too, so unattended runs never lose the key. An existing file at the target path is never overwritten — the run aborts instead.
+
+Combining `kms_name` with `index_key` or `key_file` on create is rejected — the service generates and wraps the key for KMS-backed indexes.
+
+Keep the generated key file safe: it is required to read the migrated index.
 
 ---
 

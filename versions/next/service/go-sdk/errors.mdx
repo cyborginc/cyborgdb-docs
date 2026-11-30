@@ -120,6 +120,7 @@ Argument checks that run in the SDK return a `*ValidationError` (with `StatusCod
 | `ErrEmptyIDs`, `ErrEmptyVectors`, `ErrEmptyQueryVectors` | A `BinaryUpsertParams` or `BinaryQueryParams` field is empty. |
 | `ErrIDsVectorsLengthMismatch`, `ErrMetadataLengthMismatch`, `ErrContentsLengthMismatch` | `BinaryUpsertParams` slices differ in length. |
 | `ErrInconsistentDimension` | Vectors in one binary upsert or query have different lengths. |
+| `ErrContentsNotUTF8` | Upserted contents aren't valid UTF-8. Bytes are sent as their UTF-8 text, so other bytes can't round-trip. |
 | `ErrUnsupportedUpsertType`, `ErrUnsupportedQueryType` | `Upsert` or `Query` gets an input type it doesn't accept. |
 
 ```go
