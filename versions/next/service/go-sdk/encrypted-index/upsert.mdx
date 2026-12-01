@@ -37,7 +37,9 @@ Vectors are sent as base64-encoded little-endian `float32`, which is faster for 
 
 `UpsertVectors(ctx, ids, vectors, metadata)` is the same as `Upsert` with a `BinaryUpsertParams` that has no contents.
 
-<Tip>Store dates in `Metadata` as epoch milliseconds (`t.UnixMilli()`) so range filters work on them. See [Dates](../types#dates).</Tip>
+<Tip>Dates in `Metadata` can be passed as `time.Time` or as epoch milliseconds — the SDK converts `time.Time` values to epoch ms before sending so range filters work on them. See [Dates](../types#dates).</Tip>
+
+<Tip>`Contents` must be valid UTF-8 — strings pass through, and bytes set via `SetContents(Contents{Bytes: &b})` are sent as their UTF-8 text. Non-UTF-8 input returns a `*ValidationError` wrapping `ErrContentsNotUTF8` before any request is sent.</Tip>
 
 <Warning>Don't upsert vectors containing `NaN` or infinite values. The service stores them, and later `get` or `query` calls on that index that return vectors or distances fail with a `5xx` error. The SDK doesn't check for them.</Warning>
 
@@ -49,7 +51,7 @@ Vectors are sent as base64-encoded little-endian `float32`, which is faster for 
 
 <AccordionGroup>
     <Accordion title="*ValidationError">
-        - Wraps a sentinel. A `BinaryUpsertParams` field is empty, slices differ in length (`ErrIDsVectorsLengthMismatch`, `ErrMetadataLengthMismatch`, `ErrContentsLengthMismatch`), or vectors differ in length (`ErrInconsistentDimension`). Returned before any request is sent. `VectorItems` aren't checked in the SDK.
+        - Wraps a sentinel. A `BinaryUpsertParams` field is empty, slices differ in length (`ErrIDsVectorsLengthMismatch`, `ErrMetadataLengthMismatch`, `ErrContentsLengthMismatch`), vectors differ in length (`ErrInconsistentDimension`), or contents are not valid UTF-8 (`ErrContentsNotUTF8`, checked on both `VectorItems` and `BinaryUpsertParams`). Returned before any request is sent.
         - The service rejects the items (HTTP `400`), for example a vector with the wrong dimension.
     </Accordion>
     <Accordion title="*AuthenticationError">

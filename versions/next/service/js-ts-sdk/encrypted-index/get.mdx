@@ -34,7 +34,7 @@ async get({
 }
 ```
 
-`contents` is always a `string`. Contents upserted as bytes come back as their base64 text; decode them with `Buffer.from(contents, 'base64')` on Node, or `atob()` elsewhere.
+`contents` is always a `string`. Bytes upserted via [`upsert()`](./upsert) come back as the UTF-8 text they were sent as (bytes that aren't valid UTF-8 are rejected at upsert, so they never land here). Content upserted by older SDK versions that base64-encoded bytes comes back as that base64 text.
 
 ### Exceptions
 
@@ -62,15 +62,16 @@ for (const item of results) {
 // doc2 "" { category: 'news' }
 ```
 
-#### Decode bytes contents
+#### Bytes contents
 
 ```typescript
 await index.upsert({
-    items: [{ id: 'img1', vector: [0.1, 0.2, 0.3, 0.4], contents: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) }],
+    items: [{ id: 'doc3', vector: [0.1, 0.2, 0.3, 0.4], contents: new TextEncoder().encode('café') }],
 });
 
-const [item] = await index.get({ ids: ['img1'], include: ['contents'] });
-const raw = Buffer.from(item.contents ?? '', 'base64');
-console.log(raw);
-// Output: <Buffer 89 50 4e 47>
+const [item] = await index.get({ ids: ['doc3'], include: ['contents'] });
+console.log(item.contents);
+// Output: café
 ```
+
+Bytes are sent as their UTF-8 text and come back as that text — no decoding step. Payloads that aren't valid UTF-8 (raw image bytes, for example) have to be encoded (base64, hex, etc.) before upsert.

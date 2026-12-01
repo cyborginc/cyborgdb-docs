@@ -31,7 +31,7 @@ index.get(ids, include=["vector", "contents", "metadata"])
 }
 ```
 
-`contents` is always a `str`. Contents upserted as `bytes` come back as their base64 text; decode them with `base64.b64decode()`.
+`contents` is always a `str`. Bytes upserted via [`upsert()`](./upsert) come back as the UTF-8 text they were sent as (bytes that aren't valid UTF-8 are rejected at upsert, so they never land here). Content upserted by older SDK versions that base64-encoded bytes comes back as that base64 text.
 
 ### Exceptions
 
@@ -61,15 +61,14 @@ for item in results:
 # doc2 '' {'category': 'news'}
 ```
 
-#### Decode bytes contents
+#### Bytes contents
 
 ```python
-import base64
+index.upsert([{"id": "doc3", "vector": [0.1, 0.2, 0.3, 0.4], "contents": "café".encode("utf-8")}])
 
-index.upsert([{"id": "img1", "vector": [0.1, 0.2, 0.3, 0.4], "contents": b"\x89PNG..."}])
-
-item = index.get(["img1"], include=["contents"])[0]
-raw = base64.b64decode(item["contents"])
-print(raw[:4])
-# Output: b'\x89PNG'
+item = index.get(["doc3"], include=["contents"])[0]
+print(item["contents"])
+# Output: café
 ```
+
+Bytes are sent as their UTF-8 text and come back as that text — no decoding step. Payloads that aren't valid UTF-8 (raw image bytes, for example) have to be encoded (base64, hex, etc.) before upsert.

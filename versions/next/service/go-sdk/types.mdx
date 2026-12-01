@@ -152,22 +152,22 @@ _ = filter
 
 ### Dates
 
-CyborgDB has no date type. Store dates in metadata as integer milliseconds since the Unix epoch (UTC), so range operators work on them. Don't store `time.Time` values: the SDK sends them as RFC 3339 strings, which only support equality filters.
+CyborgDB has no date type. Store dates in metadata as integer milliseconds since the Unix epoch (UTC), so range operators work on them. `time.Time` values (and non-nil `*time.Time`) in upsert metadata and in filter operands are converted to that form before the request is sent — including values nested in maps, slices, arrays, and pointers to them — so range filters work on `time.Time` directly without a conversion step. Struct fields and named types based on `time.Time` are not converted; they serialize through `encoding/json` as before.
 
 ```go
 published := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
 
 err := index.Upsert(ctx, cyborgdb.VectorItems{
-    {Id: "doc1", Vector: []float32{0.1, 0.2, 0.3, 0.4}, Metadata: map[string]interface{}{"published_ms": published.UnixMilli()}},
+    {Id: "doc1", Vector: []float32{0.1, 0.2, 0.3, 0.4}, Metadata: map[string]interface{}{"published": published}},
 })
 if err != nil {
     log.Fatal(err)
 }
 
 // Everything published on or after 2026-01-01
-start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
+start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 res, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
-    Filters: map[string]interface{}{"published_ms": map[string]interface{}{"$gte": start}},
+    Filters: map[string]interface{}{"published": map[string]interface{}{"$gte": start}},
 })
 if err != nil {
     log.Fatal(err)
@@ -176,14 +176,16 @@ fmt.Println(res.Ids)
 // Output: [doc1]
 ```
 
-Values come back as `float64` after JSON decoding. Convert one back to a `time.Time` with:
+<Warning>The zero `time.Time{}` is converted like any other value, to `-62135596800000` (0001-01-01T00:00:00Z). It is not treated as "unset": it sorts before every real date and matches `$lt` filters. Omit the field, or store `nil`, to leave a datetime unset.</Warning>
+
+Values come back as `float64` after JSON decoding, not as a `time.Time`. Convert one back to a `time.Time` with:
 
 ```go
 res, err := index.Get(ctx, []string{"doc1"}, []string{"metadata"})
 if err != nil {
     log.Fatal(err)
 }
-ms := int64(res.Results[0].Metadata["published_ms"].(float64))
+ms := int64(res.Results[0].Metadata["published"].(float64))
 fmt.Println(time.UnixMilli(ms).UTC())
 // Output: 2026-01-15 00:00:00 +0000 UTC
 ```
