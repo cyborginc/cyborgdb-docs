@@ -102,13 +102,15 @@ If you train with an explicit `n_lists`, the index is retrained automatically on
 
 To change the first-training threshold, set `AUTO_TRAIN_MIN_VECTORS`. To turn off automatic training and retraining entirely, set `AUTO_TRAIN_DISABLED=true`; you then train indexes yourself with `train()`. See the [Environment Variables](./env-vars#optional-environment-variables) guide.
 
-## Avoid the large-untrained-query warning
+## The train-nudge log line
 
-While training is technically optional (you can use CyborgDB without ever calling `train`), it is recommended that you do so once you have a large number of vectors in the index (e.g., `> 50,000`). If you don't, and you call `query`, you will see a warning in the console, stating:
+An untrained index serves queries, but every query scans every vector. The service watches for that: the first time it sees a query on an untrained index that holds at least `10,000` vectors (the minimum `train()` accepts), it logs one `INFO` line naming the index, the training endpoint, and the auto-train configuration, then stays quiet for that index:
 
 ```
-Warning: querying untrained index with more than 50000 indexed vectors.
+level=INFO msg="index is untrained, so queries scan every vector; train it for much faster queries (POST /v1/indexes/train)" index=my_index auto_train_min_vectors=65536
 ```
+
+With `AUTO_TRAIN_DISABLED=true`, the line ends `auto_train=disabled` instead. The service logs it once per index for its lifetime; deleting and recreating the index lets it log again. Nothing is logged while the index is already training or rebuilding — automatic training normally clears the nudge before you see it.
 
 ## API Reference
 

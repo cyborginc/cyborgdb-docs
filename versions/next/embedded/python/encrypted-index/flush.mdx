@@ -1,0 +1,63 @@
+---
+title: "Flush"
+description: "Apply every pending upsert and delete to the stores and wait until it is durable there."
+mode: "wide"
+noindex: true
+---
+
+Applies every pending upsert and delete to the index's stores and waits until they are durable there.
+
+`upsert()` and `delete()` return as soon as the write is durable in the index's write-ahead log, and `query()`, `get()`, `list_ids()` and `query_metadata()` (text search included) read those pending writes alongside the stores — so changes are visible to readers before `flush()` is called. The index applies the log to its stores in the background as writes accumulate; `flush()` makes that happen now and returns once every write made before the call has been applied.
+
+`flush()` never trains. Use [`train()`](./train) for that.
+
+```python
+def flush(self,
+          *,
+          index_key: bytes,
+          user_id: bytes = None) -> None
+```
+
+### Parameters
+
+| Parameter | Type | Description |
+|-----------|-------|-------------|
+| `index_key` | `bytes` | _(Required, keyword-only)_ 32-byte index KEK. See [Index key](#index-key). |
+| `user_id` | `bytes` | _(Optional, keyword-only)_ 16-byte RBAC user identifier. When set, `index_key` is the user's KEK, which needs the write grant. See [Index key](#index-key). |
+
+### Exceptions
+
+<AccordionGroup>
+    <Accordion title="NotFoundError">
+        - Throws if the index has been deleted.
+    </Accordion>
+    <Accordion title="CyborgDBError">
+        - Throws on any other engine failure. The failure kind is on `.kind`.
+    </Accordion>
+</AccordionGroup>
+
+### Example Usage
+
+```python
+# Load index
+index = client.load_index(index_name=index_name, index_key=index_key)
+
+# Writes return once they are durable in the WAL; readers see them immediately.
+index.upsert(
+    [{"id": "item_1", "vector": [0.1, 0.2, 0.3]}],
+    index_key=index_key,
+)
+
+# Force the pending writes to the stores and wait until it is done.
+index.flush(index_key=index_key)
+```
+
+### Index key
+
+`index_key` is required on every call. Pass the same 32-byte index KEK you used with [`create_index()`](../client/create-index) / [`load_index()`](../client/load-index). For an [RBAC user](./manage-users), pass the user's KEK as `index_key=` together with their `user_id=`:
+
+```python
+index.flush(index_key=user_kek, user_id=user_id)
+```
+
+<Note>`flush()` writes to the stores and so requires write permission. An [RBAC user](./manage-users) without a write wrap cannot flush.</Note>
