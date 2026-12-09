@@ -63,6 +63,29 @@ index.delete_index(index_key=index_key)
 Without an API key the client runs in free-tier mode, capped at 1,000,000 items per index. Pass a key from the [CyborgDB Admin Dashboard](https://cyborgdb.co/new) as the first argument (`cyborgdb.Client(api_key, storage_config=...)`) to lift the cap. See [Get an API Key](./get-api-key).
 </Note>
 
+## Common next questions
+
+**How do I delete one item, not the whole index?** Call `delete()` with a list of IDs. Deletion is irreversible. See [Delete Encrypted Items](../embedded/guides/data-operations/delete-items).
+
+```python Python icon="python"
+index.delete(["item_1", "item_2"], index_key=index_key)
+```
+
+**How do I filter a query by metadata?** Add a `metadata` dict to each item when you upsert, then pass `filters` to `query()`. Filters use a subset of MongoDB's operators (`$eq`, `$ne`, `$in`, `$nin`, `$gt`, `$gte`, `$lt`, `$lte`, `$exists`, `$regex`, `$contains`). Field names and string values are case-sensitive. See [Metadata Filtering](../embedded/guides/data-operations/metadata-filtering).
+
+```python Python icon="python"
+index.upsert(
+    [{"id": "item_1", "vector": [0.1, 0.1, 0.1, 0.1], "metadata": {"category": "dog"}}],
+    index_key=index_key,
+)
+results = index.query(
+    query_vectors=[0.1, 0.1, 0.1, 0.1],
+    top_k=10,
+    filters={"category": {"$in": ["dog", "cat"]}},
+    index_key=index_key,
+)
+```
+
 ---
 
 ## Deploying for real? Use the Service.
