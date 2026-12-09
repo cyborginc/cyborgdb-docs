@@ -24,6 +24,12 @@ index.upsert(items, index_key=index_key)
 
 <Note>Every data operation takes `index_key` as a keyword argument — the client does not cache the key across calls. You can also pass `user_id=` for an RBAC user.</Note>
 
+## Write visibility and durability
+
+`upsert()` returns once the write is durable in the index's write-ahead log, and the same holds for `delete()`. Reads see them at once — `query()`, `get()`, `list_ids()` and `query_metadata()` (text search included) read the pending writes alongside the stores, so you never have to wait for the background indexer to see what you just wrote.
+
+The indexer applies the log to the stores in the background as writes accumulate. If you need every pending write applied before you continue — for a benchmark, a shutdown, or handing the directory to another process — call [`flush()`](../../python/encrypted-index/flush) and wait for it. Day-to-day you do not need to.
+
 ## Adding Items with Contents
 
 It's also possible to store item contents alongside vectors. To do this, include `contents` to the `upsert()` call.

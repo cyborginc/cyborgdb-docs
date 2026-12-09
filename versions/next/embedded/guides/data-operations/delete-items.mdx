@@ -16,6 +16,8 @@ index.delete(["item1", "item2"], index_key=index_key)
 
 <Warning>This operation is irreversible. Once you delete an item, you cannot recover it.</Warning>
 
+`delete()` returns once the delete is durable in the index's write-ahead log, and subsequent reads — `query()`, `get()`, `list_ids()`, `query_metadata()`, text search — stop returning the item at once. The background indexer applies deletes to the stores as writes accumulate; call [`flush()`](../../python/encrypted-index/flush) if you need every pending delete applied before continuing. See [Write visibility and durability](./add-items#write-visibility-and-durability) for the full model.
+
 ## API Reference
 
 For more information on deleting items from an encrypted index, refer to the API reference:

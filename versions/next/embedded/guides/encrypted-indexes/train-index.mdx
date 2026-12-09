@@ -50,13 +50,17 @@ Parameters are available to customize the training process:
 
 If not provided, `n_lists` will be auto-selected based on the number of vectors in the index.
 
-## Avoid the large-untrained-query warning
+## The train-nudge warning
 
-While training is technically optional (you can use CyborgDB without ever calling `train`), it is recommended that you do so once you have a large number of vectors in the index (e.g., `> 50,000`). If you don't, and you call `query`, you will see a warning in the console, stating:
+Training is technically optional — CyborgDB will serve queries on an untrained index — but every query then scans every vector. Once an index holds at least `10,000` vectors (the minimum `train()` accepts), each `query()` or `query_numpy()` call raises a Python `UserWarning` naming `index.train()`:
 
 ```
-Warning: querying untrained index with more than 50000 indexed vectors.
+UserWarning: Index 'my_index' is untrained and big enough to train, so queries scan every vector. Call index.train() for much faster queries.
 ```
+
+The message is identical on every qualifying call, so Python's default warnings filter shows it once per call site. Nothing is raised while the index is already training or rebuilding.
+
+Call `index.train(index_key=index_key)` to clear it.
 
 ## API Reference
 
