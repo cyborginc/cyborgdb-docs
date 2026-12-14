@@ -18,6 +18,26 @@ X-API-Key: cyborg_your_api_key_here
 
 Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
 
+## Headers
+
+| Header | Type | Description |
+|---|---|---|
+| `Idempotency-Key` | `string` | _(Optional)_ Dedupes retries of a dropped upsert. See [Idempotency](#idempotency) below. |
+
+## Idempotency
+
+Dropped connections and timeouts can leave a client unsure whether an upsert landed. Send an `Idempotency-Key` header and the service collapses duplicate deliveries of the same request onto a single execution:
+
+- **In-flight match** — a second request arriving while the first is still running waits on it and returns the same response.
+- **Replay** — a second request arriving after the first finished with a successful response (up to 8 KiB) replays that response for up to **10 minutes**.
+- **Scoped per caller and endpoint** — the key is paired with the authenticated caller and the request type; a key reused across callers or across endpoints does not collide.
+- **Body must match** — reusing a key with a different request body is rejected.
+- **Failed requests aren't retained** — a request that returned an error can be retried under the same key without tripping the dedup.
+
+<Note>Idempotency records are process-local: in a multi-replica deployment a retry that lands on a different instance may execute again. Use the key where its guarantees are enough — typically with a client-side retry wrapper on the same long-lived connection.</Note>
+
+Also available on [`POST /v1/vectors/upsert_binary`](./upsert-binary).
+
 ## Request Body
 
 ```json

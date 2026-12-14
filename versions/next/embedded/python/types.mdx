@@ -25,14 +25,19 @@ StorageConfig.s3(bucket: str,
                  region: str | None = None,
                  endpoint: str | None = None,
                  prefix: str = "",
-                 credentials: S3Credentials | None = None)
+                 credentials: S3Credentials | None = None,
+                 cache_vectors: bool = False,
+                 cache_metadata: bool = False,
+                 cache_ids: bool = False,
+                 cache_metadata_index: bool = False,
+                 local_dir: str | None = None)
 # AWS S3 / S3-compatible (MinIO, Ceph, R2, etc.).
 ```
 
 | Factory | Description |
 |---------|-------------|
 | `disk(path, ...)` | Local persistent store on disk. Optional `cache_*` flags keep vectors / metadata / IDs / the metadata index in memory for faster reads. |
-| `s3(bucket, ...)` | S3 or S3-compatible object store. Set `endpoint` for non-AWS providers (path-style addressing is auto-selected). Omit `credentials` to use the AWS default credential provider chain. |
+| `s3(bucket, ...)` | S3 or S3-compatible object store. Set `endpoint` for non-AWS providers (path-style addressing is auto-selected). Omit `credentials` to use the AWS default credential provider chain. A store whose `cache_*` flag is `True` is held in RAM; the rest are mirrored on local disk under `local_dir` (default `$HOME/.cyborgdb/s3`). The vector index is always held in RAM. |
 
 ### Properties (Read-Only)
 
@@ -51,14 +56,19 @@ import cyborgdb_core as cyborgdb
 # Local disk, caching vectors in memory
 disk_store = cyborgdb.StorageConfig.disk("/tmp/cyborgdb", cache_vectors=True)
 
-# AWS S3 with explicit credentials
+# AWS S3 with explicit credentials; keep vectors and metadata in RAM,
+# mirror the remaining stores to a custom local directory
 s3_store = cyborgdb.StorageConfig.s3(
     "my-bucket",
     region="us-east-1",
     credentials=cyborgdb.S3Credentials(access_key="...", secret_key="..."),
+    cache_vectors=True,
+    cache_metadata=True,
+    local_dir="/var/lib/cyborgdb/s3-mirror",
 )
 
-# S3-compatible (e.g. MinIO) with default credential chain
+# S3-compatible (e.g. MinIO) with default credential chain;
+# non-cached stores mirror under $HOME/.cyborgdb/s3
 minio_store = cyborgdb.StorageConfig.s3(
     "my-bucket",
     endpoint="http://localhost:9000",
