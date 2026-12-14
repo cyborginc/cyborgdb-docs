@@ -75,10 +75,10 @@ curl -X POST "http://localhost:8000/v1/vectors/get" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item_20", "item_11"],
-       "include": ["contents", "metadata"]
+       "include": ["document", "metadata"]
      }'
 ```
 </CodeGroup>
@@ -94,6 +94,8 @@ You can specify which fields to include in the response:
 <Tip>In Python, the `contents` field is returned in its original format (string or bytes) as it was stored. String contents remain strings, and bytes contents remain bytes after decryption. In JavaScript/TypeScript, contents are returned as decoded UTF-8 strings. In Go, contents are returned as string.</Tip>
 
 If you don't specify `include`, the default is `["vector", "contents", "metadata"]`. Note: `id` is always included in results.
+
+<Note>In the v0.19 REST API the item's text field is named `document` — ask for `include: ["document", ...]` and the response returns the text as `document` (the deprecated `contents` still works and is echoed back under the name you asked for). When `include` is omitted, the REST default is `["vector", "document", "metadata"]` and the text comes back as `document` only — a v0.18-style caller that omits `include` and reads `contents` must name `include` or move to `document`. The SDKs continue to use `contents` for now.</Note>
 
 ## API Reference
 

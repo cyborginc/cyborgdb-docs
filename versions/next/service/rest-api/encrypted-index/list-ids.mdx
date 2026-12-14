@@ -6,7 +6,11 @@ playground: "simple"
 noindex: true
 ---
 
-List all item IDs currently stored in the encrypted index.
+List all item IDs currently stored in the encrypted collection.
+
+<Note>
+**Renamed in this release.** `collection_name` and `encryption_key` replace the deprecated `index_name` and `index_key`. The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`. The `count` response field is gone — use the length of `ids`.
+</Note>
 
 ## Authentication
 
@@ -16,23 +20,23 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes"
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes"
 }
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the index to list IDs from
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the collection to list IDs from
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
 </Expandable>
 
@@ -46,31 +50,30 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     "item_3",
     "item_4",
     "item_5"
-  ],
-  "count": 5
+  ]
 }
 ```
 
 <Expandable title="response fields">
   <ResponseField name="ids" type="array[string]">
-    List of all item IDs in the index
-  </ResponseField>
-  <ResponseField name="count" type="integer">
-    Total number of IDs in the index
+    List of all item IDs in the collection. The former `count` field has been removed — it duplicated the length of this list.
   </ResponseField>
 </Expandable>
 
 ## Exceptions
 
 <AccordionGroup>
+    <Accordion title="400 Bad Request">
+        Missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), or an `encryption_key` sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
+    </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Invalid request parameters
+        Invalid request parameters (missing/mistyped fields, or a deprecated alias sent alongside its new name)
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -85,8 +88,8 @@ curl -X POST "http://localhost:8000/v1/vectors/list_ids" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 ```
 
@@ -97,19 +100,19 @@ count=$(curl -s -X POST "http://localhost:8000/v1/vectors/list_ids" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
-     }' | jq '.count')
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here"
+     }' | jq '.ids | length')
 
-echo "Index contains $count items"
+echo "Collection contains $count items"
 
 # List all IDs
 curl -s -X POST "http://localhost:8000/v1/vectors/list_ids" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here"
      }' | jq -r '.ids[]'
 ```
 
@@ -121,17 +124,17 @@ exists=$(curl -s -X POST "http://localhost:8000/v1/vectors/list_ids" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here"
      }' | jq --arg id "$id_to_check" '.ids | contains([$id])')
 
 if [ "$exists" = "true" ]; then
-    echo "Item $id_to_check exists in the index"
+    echo "Item $id_to_check exists in the collection"
 else
     echo "Item $id_to_check not found"
 fi
 ```
 
-<Note>This endpoint is useful for auditing index contents, verifying data integrity, and implementing custom batch processing workflows.</Note>
+<Note>This endpoint is useful for auditing collection contents, verifying data integrity, and implementing custom batch processing workflows.</Note>
 
-<Tip>For large indexes with many items, consider implementing pagination on the client side by processing the returned IDs in batches.</Tip>
+<Tip>For large collections with many items, consider implementing pagination on the client side by processing the returned IDs in batches.</Tip>

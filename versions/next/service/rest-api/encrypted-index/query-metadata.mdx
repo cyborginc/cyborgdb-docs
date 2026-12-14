@@ -6,7 +6,11 @@ playground: "simple"
 noindex: true
 ---
 
-Find items by metadata alone — no query vector. With no `text`, the filter is resolved entirely against the encrypted metadata index and the matching items are returned unscored. With `text`, a BM25 full-text search runs over the index's `full_text` fields and the top matches are returned ranked by score; a filter given alongside restricts which items are scored. Works on untrained indexes. To add a vector leg on top of either form, use [`/v1/vectors/query`](./query) — see [Combining search legs](./query#combining-search-legs).
+Find items by metadata alone — no query vector. With no `text`, the filter is resolved entirely against the encrypted metadata index and the matching items are returned unscored. With `text`, a BM25 full-text search runs over the collection's `full_text` fields and the top matches are returned ranked by score; a filter given alongside restricts which items are scored. Works on untrained collections. To add a vector leg on top of either form, use [`/v1/vectors/query`](./query) — see [Combining search legs](./query#combining-search-legs).
+
+<Note>
+**Renamed in this release.** `collection_name` and `encryption_key` replace the deprecated `index_name` and `index_key`. The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`. The `count` response field is gone — use the length of `ids`.
+</Note>
 
 ## Authentication
 
@@ -16,14 +20,14 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "filters": {"label": "dog"},
   "top_k": 10,
   "order_by": "views",
@@ -32,11 +36,11 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the target index
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the target collection
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="filters" type="object" default={{}}>
     Metadata filters as a JSON object; empty matches everything. Same operators as `/v1/vectors/query` except `$type`. See [Filter constraints](#filter-constraints) below.
@@ -51,7 +55,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     Sort direction when `order_by` is a field name. Ignored when `order_by` is omitted or is a dict (the dict's sign wins).
   </ParamField>
   <ParamField body="text" type="string">
-    Query text for a BM25 full-text search. Requires an index with at least one `full_text` field. When set, results are ranked by descending BM25 `score` and `order_by` is not supported.
+    Query text for a BM25 full-text search. Requires a collection with at least one `full_text` field. When set, results are ranked by descending BM25 `score` and `order_by` is not supported.
   </ParamField>
   <ParamField body="text_fields" type="array[string]">
     Which `full_text` fields the text search covers. Omitted means all designated fields. Naming a non-`full_text` field returns 400.
@@ -66,9 +70,9 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 ## Filter constraints
 
-Unlike `/v1/vectors/query`, which falls back to a post-filter over the decrypted metadata when a filter cannot be answered from the index, `/v1/vectors/query_metadata` has no fallback stage — every filter leaf must be resolvable from the encrypted metadata index. That makes the index's [`metadata_schema`](../client/create-index#metadata-schema) enforcement instead of a performance hint:
+Unlike `/v1/vectors/query`, which falls back to a post-filter over the decrypted metadata when a filter cannot be answered from the index, `/v1/vectors/query_metadata` has no fallback stage — every filter leaf must be resolvable from the encrypted metadata index. That makes the collection's [`metadata_schema`](../client/create-index#metadata-schema) enforcement instead of a performance hint:
 
-- `$regex` / `$contains` require the field to have been declared `pattern: true` at index create time.
+- `$regex` / `$contains` require the field to have been declared `pattern: true` at collection create time.
 - A field declared `filterable: false` cannot be filtered on here at all.
 - `$type` is not supported on this endpoint.
 
@@ -87,8 +91,7 @@ Any of these come back as 400 with the reason; use `/v1/vectors/query` with a ve
     {"id": "item_3"},
     {"id": "item_7"}
   ],
-  "ids": ["item_1", "item_3", "item_7"],
-  "count": 3
+  "ids": ["item_1", "item_3", "item_7"]
 }
 ```
 
@@ -100,8 +103,7 @@ Any of these come back as 400 with the reason; use `/v1/vectors/query` with a ve
     {"id": "item_3", "score": 4.21},
     {"id": "item_1", "score": 2.87}
   ],
-  "ids": ["item_3", "item_1"],
-  "count": 2
+  "ids": ["item_3", "item_1"]
 }
 ```
 
@@ -110,10 +112,7 @@ Any of these come back as 400 with the reason; use `/v1/vectors/query` with a ve
     Matching items. On a `text` query each row is `{id, score}` in descending score order; on a filter-only query each row is `{id}` (no `score` key), following `order_by` when set, otherwise an unordered subset.
   </ParamField>
   <ParamField body="ids" type="array[string]">
-    Matching item IDs, parallel to `results`. Retained for backward compatibility with callers that only read IDs.
-  </ParamField>
-  <ParamField body="count" type="integer">
-    Number of items returned.
+    Matching item IDs, parallel to `results`. Retained for backward compatibility with callers that only read IDs. The former `count` field has been removed — it duplicated the length of this list.
   </ParamField>
 </Expandable>
 
@@ -121,16 +120,16 @@ Any of these come back as 400 with the reason; use `/v1/vectors/query` with a ve
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Filter references a field the metadata index cannot resolve — a `$regex`/`$contains` on a non-`pattern` field, a `filterable: false` field, or an unsupported operator. Also raised for text-parameter violations: `text` on an index with no `full_text` field, a `text_fields` entry that is not a `full_text` field, a text knob (`text_fields` / `text_field_weights` / `require_all_terms`) without `text`, or `order_by` combined with `text`
+        Filter references a field the metadata index cannot resolve — a `$regex`/`$contains` on a non-`pattern` field, a `filterable: false` field, or an unsupported operator. Also raised for text-parameter violations: `text` on a collection with no `full_text` field, a `text_fields` entry that is not a `full_text` field, a text knob (`text_fields` / `text_field_weights` / `require_all_terms`) without `text`, or `order_by` combined with `text`. A missing `encryption_key` on a collection created with one, or an `encryption_key` sent for a KMS-backed collection, is also 400 (`kind: "invalid_argument"`)
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Invalid request parameters
+        Invalid request parameters (missing/mistyped fields, or a deprecated alias sent alongside its new name)
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -145,8 +144,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "filters": {"label": "dog"}
      }'
 ```
@@ -157,8 +156,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "filters": {
          "$and": [
            {"label": "cat"},
@@ -175,8 +174,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "filters": {"label": "dog"},
        "order_by": "views",
        "ascending": false,
@@ -184,14 +183,14 @@ curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      }'
 ```
 
-**Full-text search (index must have at least one `full_text` field; results ranked by BM25 score):**
+**Full-text search (collection must have at least one `full_text` field; results ranked by BM25 score):**
 ```bash
 curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "docs_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "docs_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "text": "encrypted search",
        "filters": {"label": "article"},
        "top_k": 10
@@ -204,8 +203,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "docs_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "docs_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "filters": {"title": {"$regex": "^intro"}}
      }'
 ```

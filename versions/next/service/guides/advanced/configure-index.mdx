@@ -15,14 +15,14 @@ CyborgDB Service stores every encrypted index as an inverted-file (IVF) index wh
 |---|---|---|
 | `dimension` | auto-detect | Vector dimensionality. If you omit it, the server fixes the dimension to whatever shape the **first upsert** uses. |
 | `metric` | `euclidean` | Distance function used for similarity search. Accepts `euclidean`, `squared_euclidean`, or `cosine`. |
-| `embedding_model` | unset | Optional built-in embedding model name. When set, the service generates embeddings server-side from `contents` on upsert/query; `dimension` is inferred from the model. |
+| `embedding_model` | unset | Optional built-in embedding model name. When set, the service generates embeddings server-side from each item's `document` on upsert and from `query_document` on query; `dimension` is inferred from the model. |
 | `storage_precision` | `float32` | On-disk rerank-vector dtype. `float32` is highest recall; `float16` halves on-disk storage at the cost of small recall loss; the TurboQuant tiers `tq12`/`tq8`/`tq6`/`tq4` compress further (12, 8, 6, or 4 bits per component). |
 
 Two more parameters control key management — they are mutually exclusive, and exactly one must be supplied:
 
 | Parameter | When to use it |
 |---|---|
-| `index_key` | SDK-supplied KEK path. You generate and persist a 32-byte key locally; the service records the index as `provider: none`. The same key must be supplied again when you load the index (and on every REST call). |
+| `encryption_key` | SDK-supplied KEK path. You generate and persist a 32-byte key locally; the service records the index as `provider: none`. The same key must be supplied again when you load the index (and on every REST call). Deprecated REST name: `index_key`; the current SDKs' parameter is still `index_key` / `indexKey` / `IndexKey`. |
 | `kms_name` | KMS-backed path. References a named entry in the service YAML's `kms.registry` (e.g. `aws-kms` or `aws`). The service generates the KEK, wraps it via the named provider, and persists the envelope. The SDK never sees the plaintext key. |
 
 See [KMS & BYOK](./kms-byok) for the registry schema and [Managing Encryption Keys](./managing-keys) for the SDK-supplied path.
@@ -76,12 +76,12 @@ index, _ := client.CreateIndex(context.Background(), params)
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "documents",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "documents",
+       "encryption_key": "your_64_character_hex_key_here",
        "dimension": 384,
        "metric": "cosine"
      }'
@@ -91,6 +91,8 @@ Supported values:
 - `euclidean` — L2 distance. Default if omitted.
 - `squared_euclidean` — L2 without the square root; faster, ordering identical to `euclidean`.
 - `cosine` — cosine distance. Use with normalized vectors.
+
+`metric` is a strict enum: anything outside these three values is rejected by request validation at the service, instead of failing inside the engine.
 
 ## `storage_precision`: from float32 to TurboQuant
 
@@ -136,7 +138,7 @@ index, _ := client.CreateIndex(context.Background(), params)
 
 ## Automatic embeddings (`embedding_model`)
 
-Pass a supported embedding model name and the server will embed text `contents` server-side on upsert and query. When `embedding_model` is set, `dimension` is inferred from the model and can be omitted.
+Pass a supported embedding model name and the server will embed each item's `document` text server-side on upsert, and `query_document` on query. When `embedding_model` is set, `dimension` is inferred from the model and can be omitted.
 
 ```python Python SDK icon="python"
 index = client.create_index(
@@ -175,7 +177,7 @@ The index needs to be trained once it has enough vectors. By default, the servic
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/client/create-index" icon="rectangle-terminal">
-        `POST /v1/indexes/create`
+        `POST /v1/collections/create`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/client/create-index" icon="python">
         `Client.create_index()` in Python

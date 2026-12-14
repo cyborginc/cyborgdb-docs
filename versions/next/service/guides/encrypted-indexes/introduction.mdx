@@ -11,3 +11,5 @@ Encrypted Indexes are the main organizational unit of CyborgDB. One encrypted in
 - **Multi-tenancy**: this separation makes it easy to separate data scopes (e.g., tenants) in a robust and secure manner.
 
 One client can manage an arbitrary number of indexes, and an index can contain an arbitrary amount of items/vectors. All contents of the index are end-to-end encrypted, meaning that they remain encrypted throughout their lifecycle (at-rest and in-use).
+
+<Note>In the v0.19 REST API this resource is called a **collection**: the endpoints live under `/v1/collections/…` and requests use `collection_name` and `encryption_key`. The old paths and field names (`/v1/indexes/…`, `index_name`, `index_key`) are deprecated but still accepted. See the [REST API introduction](../../rest-api/introduction) for details.</Note>

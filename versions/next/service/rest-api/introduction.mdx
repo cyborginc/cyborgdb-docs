@@ -12,9 +12,20 @@ The CyborgDB REST API provides HTTP/HTTPS endpoints for all encrypted vector dat
 **Development:** `http://localhost:8000/v1`  
 **Production:** `https://your-domain.com:8000/v1`
 
+## Naming: collections (v0.19)
+
+v0.19 renames *index* to *collection* wherever it means the thing you create, fill, and query. (The ANN structure inside a collection is still an index — `index_type`, training.) Concretely:
+
+- The lifecycle routes move from `/v1/indexes/…` to `/v1/collections/…`, and user management from `/v1/indexes/{index_name}/users…` to `/v1/collections/{collection_name}/users…`. Data-plane routes under `/v1/vectors/…` keep their paths.
+- Request fields: `collection_name` replaces `index_name`, `encryption_key` replaces `index_key`, `document` replaces `contents`, `query_document` replaces `query_contents`. The `X-Encryption-Key` header replaces `X-Index-Key`.
+- Every old name is **deprecated but still works**; it will be removed in a later release. A request may use either name **but not both** — sending a new name together with its deprecated alias is rejected with 422.
+- Responses carry both names with the same value (e.g. `collections` alongside the deprecated `indexes`), with one exception: `POST /v1/vectors/get` returns the item's text under the name your `include` asked for, and as `document` only when `include` is omitted — see [Get Vectors](./encrypted-index/get).
+
+Each operation is also tagged `Collections`, `Vectors`, `Users`, or `Service` in the OpenAPI spec; SDKs generated from it get one API class per tag.
+
 ## Authentication
 
-Authentication is controlled by the service's `CYBORGDB_SERVICE_ROOT_KEY`. When it is **unset** (the default), authentication is disabled — every endpoint is open and no header is required. When it is **set**, all endpoints except `/v1/health` require a credential in the `X-API-Key` header:
+Authentication is controlled by the service's `CYBORGDB_ROOT_API_KEY` (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`). When it is **unset** (the default), authentication is disabled — every endpoint is open and no header is required. When it is **set**, all endpoints except `/v1/health` require a credential in the `X-API-Key` header:
 
 ```http
 X-API-Key: your-root-key-or-cdbk-token
@@ -23,7 +34,7 @@ X-API-Key: your-root-key-or-cdbk-token
 The accepted credential is either the root key itself or a per-user `cdbk_` token minted under it (see [Managing Keys](../guides/advanced/managing-keys)).
 
 <Note>
-This `X-API-Key` credential is **not** the same as `CYBORGDB_API_KEY`. `CYBORGDB_API_KEY` is the core *license* key — it sets the usage tier (unset → free tier with a 1M-item-per-index cap; a paid key from the [CyborgDB Admin Dashboard](https://cyborgdb.co/new) → unlimited) and is never sent by clients. Service request authentication is gated only by `CYBORGDB_SERVICE_ROOT_KEY`.
+This `X-API-Key` credential is **not** the same as the core *license* key. The license key — `CYBORGDB_LICENSE_KEY`, formerly `CYBORGDB_API_KEY` — sets the usage tier (unset → free tier with a 1M-item-per-collection cap; a paid key from the [CyborgDB Admin Dashboard](https://cyborgdb.co/new) → unlimited) and is never sent by clients. Service request authentication is gated only by `CYBORGDB_ROOT_API_KEY`.
 </Note>
 
 ## Response Format
@@ -36,26 +47,37 @@ This `X-API-Key` credential is **not** the same as `CYBORGDB_API_KEY`. `CYBORGDB
 }
 ```
 
-**Error:**
+**Error** — every non-2xx response uses one envelope:
 ```json
 {
   "status_code": 400,
-  "detail": "Error description"
+  "detail": "Error description",
+  "kind": "invalid_argument"
 }
 ```
 
-## Error model: API keys, index keys, and KMS
+| Field | Description |
+|---|---|
+| `status_code` | HTTP status, repeated so the body is self-describing. |
+| `detail` | Human-readable description of what went wrong. |
+| `kind` | What went wrong, for a client to branch on: `invalid_argument`, `not_found`, `already_exists`, `permission_denied`, `wrong_key`, `unauthenticated`, `unavailable`, `quota_exceeded`, `failed_precondition`, … |
+| `errors` | Present only when individual request fields were rejected (e.g. 422 validation): a list of per-field errors. |
 
-A small amount of nuance applies to error codes on index-scoped routes — the data-plane routes under `/v1/vectors/…` (`upsert`, `upsert_binary`, `query`, `query_binary`, `query_metadata`, `get`, `delete`, `list_ids`, `num_vectors`) and the index-lifecycle routes under `/v1/indexes/…` (`create`, `train`, `delete`, `training-status`, …):
+## Error model: API keys, encryption keys, and KMS
+
+A small amount of nuance applies to error codes on collection-scoped routes — the data-plane routes under `/v1/vectors/…` (`upsert`, `upsert_binary`, `query`, `query_binary`, `query_metadata`, `get`, `delete`, `list_ids`, `num_vectors`) and the collection-lifecycle routes under `/v1/collections/…` (`create`, `train`, `delete`, `training-status`, …):
 
 | Status | Meaning |
 |---|---|
-| `400 Bad Request` | The request is malformed for this index's key path. The most common case is supplying `index_key` (header or body) for a **KMS-backed** index — the service resolves the key itself using its KMS configuration, so the error `detail` says the index is KMS-backed and asks you to omit `index_key` from the request. |
-| `401 Unauthorized` | Either (a) the `X-API-Key` header is missing/invalid, **or** (b) for SDK-supplied indexes, the `index_key` was supplied but does not match the key the index was created with (_"Wrong encryption key for index '&lt;name&gt;'"_). Inspect the `detail` field to disambiguate. |
-| `403 Forbidden` | An admin-gated route (`/v1/indexes/list`, `create`, `delete`, `train`, `training-status`) called with a non-root (`cdbk_`) API key, or an RBAC route (user create/list/delete) called without the root API key or when RBAC is not enabled on the service. |
-| `404 Not Found` | The named index does not exist. |
+| `400 Bad Request` (`kind: invalid_argument`) | The request is malformed for this collection's key path. Two common cases: (a) the collection was created with an `encryption_key` and the request **omits** it — the key is a required argument, not a credential, so this is 400, not 401; (b) an `encryption_key` was supplied for a **KMS-backed** collection — the service resolves the key itself, so the `detail` asks you not to send it. |
+| `401 Unauthorized` | Either (a) the `X-API-Key` header is missing/invalid (`kind: unauthenticated`), **or** (b) the supplied `encryption_key` does not match the key the collection was created with (`kind: wrong_key`). Branch on `kind`. |
+| `403 Forbidden` | An admin-gated route (`/v1/collections/list`, `create`, `delete`, `train`, `training-status`) called with a non-root (`cdbk_`) API key, or an RBAC route (user create/list/delete) called without the root API key or when RBAC is not enabled on the service. |
+| `404 Not Found` | The named collection does not exist. |
+| `422 Unprocessable Entity` | Request validation failed: missing/mistyped fields, an invalid `metric` value, or a new name sent together with its deprecated alias (`collection_name` + `index_name`, `encryption_key` + `index_key`, `document` + `contents`, or both key headers). |
 
-<Note>A wrong `index_key` returns **401**. KMS-backed indexes that receive an unexpected `index_key` return **400** rather than silently ignoring it — this surfaces SDK-versus-KMS confusion early.</Note>
+<Note>A wrong `encryption_key` returns **401** with `kind: wrong_key`; a *missing* one returns **400** with `kind: invalid_argument` (changed in v0.19 — it was previously reported as an authentication failure). Error messages name the new spellings (`encryption_key`, `X-Encryption-Key`) even when the request used the deprecated ones.</Note>
+
+<Note>Requests for KMS-backed collections whose key service is down or throttling fail with `503` and a `Retry-After` header — retry them, the key is fine. `/v1/health` stays `200` and reports KMS state in its `kms` field. See [Health Check](./client/get-health).</Note>
 
 ## Interactive Documentation
 

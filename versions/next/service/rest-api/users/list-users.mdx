@@ -1,12 +1,14 @@
 ---
 title: "List Users"
 mode: "wide"
-api: "GET /v1/indexes/{index_name}/users"
+api: "GET /v1/collections/{collection_name}/users"
 playground: "simple"
 noindex: true
 ---
 
-List the users provisioned for a specific index. Requires RBAC enabled and the root API key.
+List the users provisioned for a specific collection. Requires RBAC enabled and the root API key.
+
+<Note>v0.19 renames *index* to *collection*: this endpoint is `GET /v1/collections/{collection_name}/users`, and the key header is `X-Encryption-Key`. The deprecated path `GET /v1/indexes/{index_name}/users` and header `X-Index-Key` still work but will be removed (sending both key headers is rejected with 422).</Note>
 
 <Note>See [Multi-Tenancy & RBAC](../../guides/advanced/multi-tenancy) for the full operator playbook.</Note>
 
@@ -22,15 +24,15 @@ X-API-Key: cyborg_your_root_api_key_here
 
 | Parameter | Type | Description |
 |---|---|---|
-| `index_name` | `string` | Name of the index to list users for. |
+| `collection_name` | `string` | Name of the collection to list users for. |
 
 ## Headers
 
 | Header | Type | Description |
 |---|---|---|
-| `X-Index-Key` | `string` | _(Optional)_ 32-byte index KEK as a hex string. Required for SDK-supplied indexes (`provider: none`). Omit for KMS-backed indexes — the service resolves the key from the index's stored key envelope. |
+| `X-Encryption-Key` | `string` | _(Optional)_ 32-byte collection KEK as a hex string. Required for collections created with an encryption key (`provider: none`). Omit for KMS-backed collections — the service resolves the key from the collection's stored key envelope. Deprecated alias: `X-Index-Key`. |
 
-<Note>`GET`/`DELETE` on this resource have no request body, so the index key travels in the `X-Index-Key` header. The sibling `POST /v1/indexes/{index_name}/users` endpoint takes the same key as an `index_key` field in its JSON body.</Note>
+<Note>All three user-management operations take the encryption key in the `X-Encryption-Key` header. Every other operation takes `encryption_key` in its JSON body.</Note>
 
 ## Response
 
@@ -51,7 +53,7 @@ X-API-Key: cyborg_your_root_api_key_here
 
 <Expandable title="response fields">
   <ResponseField name="users" type="array[object]">
-    Array of users scoped to this index.
+    Array of users scoped to this collection.
     <Expandable title="user fields">
       <ResponseField name="user_id" type="string">
         Hex-encoded identifier for the user.
@@ -66,14 +68,20 @@ X-API-Key: cyborg_your_root_api_key_here
 ## Exceptions
 
 <AccordionGroup>
+    <Accordion title="400 Bad Request">
+        The `X-Encryption-Key` header missing for a collection created with an encryption key, or a key sent for a KMS-backed collection.
+    </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid root API key).
+        Authentication failed (invalid root API key), or a wrong encryption key.
     </Accordion>
     <Accordion title="403 Forbidden">
         RBAC is not enabled, or the caller is not using the root key.
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found.
+        Collection not found.
+    </Accordion>
+    <Accordion title="422 Unprocessable Entity">
+        Both `X-Encryption-Key` and the deprecated `X-Index-Key` header sent in one request.
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error.
@@ -83,13 +91,13 @@ X-API-Key: cyborg_your_root_api_key_here
 ## Example Usage
 
 ```bash
-curl -X GET "http://localhost:8000/v1/indexes/documents/users" \
+curl -X GET "http://localhost:8000/v1/collections/documents/users" \
      -H "X-API-Key: cyborg_your_root_api_key_here"
 ```
 
-**SDK-supplied index (KEK via header):**
+**Collection created with an encryption key (KEK via header):**
 ```bash
-curl -X GET "http://localhost:8000/v1/indexes/documents/users" \
+curl -X GET "http://localhost:8000/v1/collections/documents/users" \
      -H "X-API-Key: cyborg_your_root_api_key_here" \
-     -H "X-Index-Key: your_64_character_hex_key_here"
+     -H "X-Encryption-Key: your_64_character_hex_key_here"
 ```

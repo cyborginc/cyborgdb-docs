@@ -6,7 +6,11 @@ playground: "simple"
 noindex: true
 ---
 
-Delete specific items from the index by their IDs.
+Delete specific items from the collection by their IDs.
+
+<Note>
+**Renamed in this release.** `collection_name` and `encryption_key` replace the deprecated `index_name` and `index_key`. The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
 
 ## Authentication
 
@@ -16,24 +20,24 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "ids": ["item_1", "item_2", "item_3"]
 }
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the target index
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the target collection
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="ids" type="array[string]" required="true">
     List of item IDs to delete
@@ -61,21 +65,24 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ## Exceptions
 
 <AccordionGroup>
+    <Accordion title="400 Bad Request">
+        Missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), or an `encryption_key` sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
+    </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Invalid request parameters
+        Invalid request parameters (missing/mistyped fields, or a deprecated alias sent alongside its new name)
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
     </Accordion>
 </AccordionGroup>
 
-<Note>If some IDs don't exist in the index, they will be silently ignored and the operation will continue with the existing IDs.</Note>
+<Note>If some IDs don't exist in the collection, they will be silently ignored and the operation will continue with the existing IDs.</Note>
 
 ## Example Usage
 
@@ -85,8 +92,8 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item_1"]
      }'
 ```
@@ -97,8 +104,8 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item_1", "item_2", "item_3", "item_4", "item_5"]
      }'
 ```
@@ -109,8 +116,8 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "cleanup_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "cleanup_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": [
          "old_1", "old_2", "old_3", "old_4", "old_5",
          "temp_1", "temp_2", "temp_3", "temp_4", "temp_5",
@@ -127,8 +134,8 @@ curl -X POST "http://localhost:8000/v1/vectors/get" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item_to_delete"],
        "include": ["metadata"]
      }'
@@ -138,8 +145,8 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item_to_delete"]
      }'
 ```
@@ -149,7 +156,7 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
 When vectors are deleted, the following data is permanently removed:
 
 - **Vector embeddings**: The stored vector representation
-- **Item contents**: Any associated text or binary content
+- **Item documents**: Any associated text content
 - **Metadata**: All key-value metadata pairs for the item
 - **Index references**: Internal index pointers to the deleted items
 

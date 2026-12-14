@@ -1,12 +1,14 @@
 ---
-title: "Describe Index"
+title: "Describe Collection"
 mode: "wide"
-api: "POST /v1/indexes/describe"
+api: "POST /v1/collections/describe"
 playground: "simple"
 noindex: true
 ---
 
-Get detailed information about an existing index.
+Get detailed information about an existing collection.
+
+<Note>v0.19 renames *index* to *collection*: this endpoint is `POST /v1/collections/describe`, and the request fields are `collection_name` / `encryption_key`. The deprecated spellings — `POST /v1/indexes/describe`, `index_name`, `index_key` — still work but will be removed. A request may use either name but not both (422); the response carries both `collection_name` and the deprecated `index_name` with the same value.</Note>
 
 ## Authentication
 
@@ -16,23 +18,23 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes"
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes"
 }
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the index to describe.
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the collection to describe. (Deprecated alias: `index_name`.)
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path (`provider: none`). Omit for KMS-backed indexes — the service resolves the key from the index's stored key envelope.
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with the SDK-supplied KEK path (`provider: none`). Omit for KMS-backed collections — the service resolves the key from the collection's stored key envelope. (Deprecated alias: `index_key`.)
   </ParamField>
 </Expandable>
 
@@ -40,8 +42,13 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 ```json
 {
-  "index_name": "my_index",
+  "collection_name": "my_collection",
+  "index_name": "my_collection",
   "is_trained": true,
+  "index_type": "disk_ivf",
+  "training_state": "trained",
+  "embedding_model": null,
+  "storage_precision": "float32",
   "dimension": 384,
   "metric": "euclidean",
   "n_lists": 1024,
@@ -53,42 +60,60 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ```
 
 <Expandable title="response fields">
+  <ResponseField name="collection_name" type="string">
+    Name of the collection.
+  </ResponseField>
   <ResponseField name="index_name" type="string">
-    Name of the index.
+    _(Deprecated)_ The same value as `collection_name`. Will be removed.
   </ResponseField>
   <ResponseField name="is_trained" type="boolean">
-    Whether the index has been trained for optimized queries.
+    Whether the collection's index has been trained for optimized queries.
+  </ResponseField>
+  <ResponseField name="index_type" type="string">
+    Index structure inside the collection, e.g. `disk_ivf`.
+  </ResponseField>
+  <ResponseField name="training_state" type="string">
+    Where the collection's index is in its training lifecycle, as the engine reports it: `untrained`, `training`, or `trained`. `training` means a train is running now; a collection waiting in the service's training queue still reports its current state.
+  </ResponseField>
+  <ResponseField name="embedding_model" type="string | null">
+    Registry name of the model the collection was created with, which fixed its dimension; `null` when it has none.
+  </ResponseField>
+  <ResponseField name="storage_precision" type="string">
+    On-disk rerank-vector format, chosen at create and immutable: `float32`, `float16`, `tq12`, `tq8`, `tq6`, or `tq4`. `float32` when create did not set one.
   </ResponseField>
   <ResponseField name="dimension" type="integer">
-    Vector dimensionality. Returns `0` if the index was created without an explicit dimension and the first upsert has not yet happened (auto-detect pending).
+    Vector dimensionality. Returns `0` if the collection was created without an explicit dimension and the first upsert has not yet happened (auto-detect pending).
   </ResponseField>
   <ResponseField name="metric" type="string">
     Distance metric (`euclidean`, `squared_euclidean`, or `cosine`).
   </ResponseField>
   <ResponseField name="n_lists" type="integer">
-    Number of inverted lists in the IVF index. Returns `1` for untrained indexes; populated with the trained cluster count after `train()`.
+    Number of inverted lists in the IVF index. Returns `1` for untrained collections; populated with the trained cluster count after training.
   </ResponseField>
   <ResponseField name="metadata_schema" type="object">
-    Per-field metadata indexing policy recorded at create time, keyed by field name (each entry has `filterable`, `pattern`, and `full_text` booleans). Empty object when the index uses the default index-everything posture.
+    Per-field metadata indexing policy recorded at create time, keyed by field name (each entry has `filterable`, `pattern`, and `full_text` booleans). Empty object when the collection uses the default index-everything posture.
   </ResponseField>
   <ResponseField name="bm25" type="object | null">
-    BM25 scoring config when the index has at least one `full_text` field; `null` otherwise. Contains `k1` and `b` (the tuning parameters supplied at create time, or their defaults) and `analyzer_version`, which identifies the tokenizer/stemmer pipeline the corpus was indexed with.
+    BM25 scoring config when the collection has at least one `full_text` field; `null` otherwise. Contains `k1` and `b` (the tuning parameters supplied at create time, or their defaults) and `analyzer_version`, which identifies the tokenizer/stemmer pipeline the corpus was indexed with.
   </ResponseField>
 </Expandable>
 
-<Note>The response has no `index_type` or nested `index_config` field. There is a single index type, and its parameters are returned as top-level fields.</Note>
+<Note>The response has no nested `index_config` field. There is a single index type, and its parameters are returned as top-level fields.</Note>
 
 ## Exceptions
 
 <AccordionGroup>
+    <Accordion title="400 Bad Request">
+        Missing `encryption_key` for a collection created with one, or a key sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
+    </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Invalid request parameters
+        Invalid request parameters, including a new name sent together with its deprecated alias
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -98,21 +123,21 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ## Example Usage
 
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/describe" \
+curl -X POST "http://localhost:8000/v1/collections/describe" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 ```
 
-**KMS-backed index (no key required):**
+**KMS-backed collection (no key required):**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/describe" \
+curl -X POST "http://localhost:8000/v1/collections/describe" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "kms_index"
+       "collection_name": "kms_collection"
      }'
 ```

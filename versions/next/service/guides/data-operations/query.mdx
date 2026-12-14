@@ -74,13 +74,15 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "top_k": 10
      }'
 ```
 </CodeGroup>
+
+<Note>The REST examples on this page use the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
 
 ## Query Parameters
 
@@ -190,8 +192,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "top_k": 10,
        "n_probes": 5,
@@ -286,8 +288,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [
          [0.5, 0.9, 0.2, 0.7],
          [0.1, 0.3, 0.8, 0.6]
@@ -314,6 +316,8 @@ For more details on metadata filters, see the [Metadata Filtering](./metadata-fi
 <Tip>To use automatic embedding generation, use the [Docker Service](../intro/quickstart-docker) or install with `pip install "cyborgdb-service[embeddings]"`</Tip>
 
 If you provided an `embedding_model` during index creation, you can automatically generate embeddings for queries by providing `query_contents` to the `query()` call:
+
+<Note>In the v0.19 REST API this field is named `query_document` (with `collection_name` / `encryption_key` for the request); the deprecated `query_contents`, `index_name`, and `index_key` are still accepted — send either name, not both. The SDKs continue to use `query_contents` for now.</Note>
 
 <CodeGroup>
 ```python Python SDK icon="python"
@@ -393,9 +397,9 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
-       "query_contents": "What is the capital of France?",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
+       "query_document": "What is the capital of France?",
        "top_k": 10
      }'
 ```
@@ -469,8 +473,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "text": "encrypted search",
        "top_k": 10,
@@ -532,8 +536,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "text": "encrypted search",
        "filters": {"author": "ann"},

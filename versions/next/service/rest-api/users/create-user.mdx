@@ -1,12 +1,14 @@
 ---
 title: "Create User"
 mode: "wide"
-api: "POST /v1/indexes/{index_name}/users"
+api: "POST /v1/collections/{collection_name}/users"
 playground: "simple"
 noindex: true
 ---
 
-Mint a per-user API key scoped to a single index. Requires RBAC enabled on the service (`CYBORGDB_SERVICE_ROOT_KEY` set) and the request must be authenticated with the root key.
+Mint a per-user API key scoped to a single collection. Requires RBAC enabled on the service (`CYBORGDB_ROOT_API_KEY` set) and the request must be authenticated with the root key.
+
+<Note>v0.19 renames *index* to *collection*: this endpoint is `POST /v1/collections/{collection_name}/users`. The deprecated path `POST /v1/indexes/{index_name}/users` still works but will be removed. The encryption key now travels in the `X-Encryption-Key` header (deprecated alias header: `X-Index-Key`; sending both is rejected with 422) — it is **no longer accepted in the request body**.</Note>
 
 <Note>See [Multi-Tenancy & RBAC](../../guides/advanced/multi-tenancy) for the full operator playbook.</Note>
 
@@ -18,35 +20,37 @@ Required — root API key in the `X-API-Key` header:
 X-API-Key: cyborg_your_root_api_key_here
 ```
 
-The core license key (`CYBORGDB_API_KEY`) is **not** a service credential; sending it as `X-API-Key` returns 401 ("Invalid API Key"). A 403 is returned only for a valid non-root credential (a `cdbk_` user token).
+The core license key (`CYBORGDB_LICENSE_KEY`) is **not** a service credential; sending it as `X-API-Key` returns 401 ("Invalid API Key"). A 403 is returned only for a valid non-root credential (a `cdbk_` user token).
 
 ## Path Parameters
 
 | Parameter | Type | Description |
 |---|---|---|
-| `index_name` | `string` | Name of the index the user will be scoped to. |
+| `collection_name` | `string` | Name of the collection the user will be scoped to. |
+
+## Headers
+
+| Header | Type | Description |
+|---|---|---|
+| `X-Encryption-Key` | `string` | _(Optional)_ 32-byte collection KEK as a hex string. Required for collections created with an encryption key (`provider: none`) so the service can unwrap the root DEK and re-wrap it under the new user. Omit for KMS-backed collections — the service resolves the key from the collection's stored key envelope. Deprecated alias: `X-Index-Key` (send one or the other, not both). |
+
+<Note>All three user-management operations take the encryption key in the `X-Encryption-Key` header — `GET` and `DELETE` have no request body, and as of v0.19 `POST` no longer accepts the key in its body either. Every other operation takes `encryption_key` in its JSON body.</Note>
 
 ## Request Body
 
 ```json
 {
-  "permissions": ["read", "write"],
-  "index_key": "64_character_hex_string_representing_32_bytes"
+  "permissions": ["read", "write"]
 }
 ```
-
-<Note>For `POST`, the index key rides in the JSON body as `index_key` (alongside `permissions`). The sibling `GET /v1/indexes/{index_name}/users` and `DELETE /v1/indexes/{index_name}/users/{user_id}` endpoints have no request body, so they take the same key via the `X-Index-Key` header instead.</Note>
 
 <Expandable title="parameters">
   <ParamField body="permissions" type="array[string]" required="true">
     Non-empty subset of `["read", "write"]`. The grant is enforced cryptographically by the service — the wrapped data-encryption keys that exist for a user *are* their permission set.
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte index KEK as a hex string. Required for SDK-supplied indexes (`provider: none`) so the service can unwrap the root DEK and re-wrap it under the new user. Omit for KMS-backed indexes — the service resolves the key from the index's stored key envelope.
-
-    Note: the index KEK is needed only at mint time. The minted user then authenticates with their `cdbk_` token alone — the service opens the index via the user's own wrapped DEK, on KMS-backed and SDK-supplied indexes alike. One caveat for SDK-supplied indexes: auto-training after a user's upsert is skipped (the service holds no index KEK to train with) — see [SDK-supplied indexes](../../guides/advanced/multi-tenancy#sdk-supplied-indexes).
-  </ParamField>
 </Expandable>
+
+<Note>The encryption key is needed only at mint time. The minted user then authenticates with their `cdbk_` token alone — the service opens the collection via the user's own wrapped DEK, on KMS-backed and SDK-supplied collections alike. One caveat for SDK-supplied collections: auto-training after a user's upsert is skipped (the service holds no collection KEK to train with) — see [SDK-supplied indexes](../../guides/advanced/multi-tenancy#sdk-supplied-indexes).</Note>
 
 ## Response
 
@@ -74,16 +78,19 @@ The returned `api_key` is shown only in this response and is never persisted by 
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        `permissions` is missing, empty, or contains values outside `{"read", "write"}`.
+        `permissions` is missing, empty, or contains values outside `{"read", "write"}`. Also: the `X-Encryption-Key` header missing for a collection created with an encryption key, or a key sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms).
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid root API key).
+        Authentication failed (invalid root API key), or a wrong encryption key.
     </Accordion>
     <Accordion title="403 Forbidden">
-        RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), or the caller is not using the root key.
+        RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), or the caller is not using the root key.
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found.
+        Collection not found.
+    </Accordion>
+    <Accordion title="422 Unprocessable Entity">
+        Both `X-Encryption-Key` and the deprecated `X-Index-Key` header sent in one request.
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error.
@@ -92,8 +99,9 @@ The returned `api_key` is shown only in this response and is never persisted by 
 
 ## Example Usage
 
+**KMS-backed collection (no key header):**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
+curl -X POST "http://localhost:8000/v1/collections/documents/users" \
      -H "X-API-Key: cyborg_your_root_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
@@ -103,7 +111,7 @@ curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
 
 **Read-only user:**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
+curl -X POST "http://localhost:8000/v1/collections/documents/users" \
      -H "X-API-Key: cyborg_your_root_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
@@ -111,13 +119,13 @@ curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
      }'
 ```
 
-**SDK-supplied index (KEK in body):**
+**Collection created with an encryption key (KEK in header):**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
+curl -X POST "http://localhost:8000/v1/collections/documents/users" \
      -H "X-API-Key: cyborg_your_root_api_key_here" \
+     -H "X-Encryption-Key: your_64_character_hex_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "permissions": ["read", "write"],
-       "index_key": "your_64_character_hex_key_here"
+       "permissions": ["read", "write"]
      }'
 ```

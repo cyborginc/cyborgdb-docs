@@ -106,15 +106,17 @@ func main() {
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 ```
 </CodeGroup>
+
+<Note>v0.19 renames the REST resource to **collection**: `POST /v1/collections/create` with `collection_name` and `encryption_key`. The deprecated `POST /v1/indexes/create` with `index_name` / `index_key` still works — send either name, not both.</Note>
 
 This creates a new encrypted IVF index, the single index type CyborgDB Service uses. For details on configuration knobs (`dimension`, `metric`, `storage_precision`, `embedding_model`), see [Configure an Encrypted Index](../advanced/configure-index).
 
@@ -254,12 +256,12 @@ func main() {
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "embedding_model": "all-MiniLM-L6-v2"
      }'
 ```
@@ -271,7 +273,7 @@ For more information on creating encrypted indexes, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/client/create-index" icon="rectangle-terminal">
-        REST API reference for `/v1/indexes/create`
+        REST API reference for `/v1/collections/create`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/client/create-index" icon="python">
         API reference for `create_index()` in Python

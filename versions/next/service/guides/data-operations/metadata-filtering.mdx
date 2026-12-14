@@ -86,8 +86,8 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
            "id": "item_1",
@@ -105,6 +105,8 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
 </CodeGroup>
 
 This metadata will be encrypted and stored in the index.
+
+<Note>The REST examples on this page use the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
 
 <Tip>Metadata field names and string values are **case-sensitive**. Ensure that the metadata field names and values are consistent when filtering queries.</Tip> 
 
@@ -195,8 +197,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "top_k": 10,
        "filters": {

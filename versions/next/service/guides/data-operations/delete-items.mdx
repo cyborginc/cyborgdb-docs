@@ -51,14 +51,16 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item1", "item2", "item3"]
      }'
 ```
 </CodeGroup>
 
 <Warning>This operation is irreversible. Once you delete an item, you cannot recover it.</Warning>
+
+<Note>The REST example above uses the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
 
 ## API Reference
 

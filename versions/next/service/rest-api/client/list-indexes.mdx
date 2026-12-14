@@ -1,12 +1,14 @@
 ---
-title: "List Indexes"
+title: "List Collections"
 mode: "wide"
-api: "GET /v1/indexes/list"
+api: "GET /v1/collections/list"
 playground: "simple"
 noindex: true
 ---
 
-Retrieve a list of all available encrypted indexes.
+Retrieve a list of all available encrypted collections.
+
+<Note>v0.19 renames *index* to *collection*: this endpoint is `GET /v1/collections/list`, and the response field is `collections`. The deprecated path `GET /v1/indexes/list` still works but will be removed; the response carries the deprecated `indexes` field alongside `collections` with the same value.</Note>
 
 ## Parameters
 
@@ -20,19 +22,21 @@ Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) k
 X-API-Key: cyborg_your_api_key_here
 ```
 
-When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Response
 
 ```json
 {
-  "indexes": ["my_index", "another_index", "demo_index"]
+  "collections": ["my_collection", "another_collection", "demo_collection"],
+  "indexes": ["my_collection", "another_collection", "demo_collection"]
 }
 ```
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `indexes` | `array[string]` | List of available index names |
+| `collections` | `array[string]` | List of available collection names |
+| `indexes` | `array[string]` | Deprecated: the same value as `collections`. Will be removed. |
 
 ## Exceptions
 
@@ -41,7 +45,7 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
         Authentication failed (invalid API key)
     </Accordion>
     <Accordion title="403 Forbidden">
-        Authenticated with a per-user (`cdbk_`) key — listing indexes requires the admin (root) API key
+        Authenticated with a per-user (`cdbk_`) key — listing collections requires the admin (root) API key
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -51,17 +55,17 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 ## Example Usage
 
 ```bash
-curl -X GET "http://localhost:8000/v1/indexes/list" \
+curl -X GET "http://localhost:8000/v1/collections/list" \
      -H "X-API-Key: cyborg_your_api_key_here"
 
 # Or with HTTPS
-curl -X GET "https://your-domain.com:8000/v1/indexes/list" \
+curl -X GET "https://your-domain.com:8000/v1/collections/list" \
      -H "X-API-Key: cyborg_your_api_key_here"
 ```
 
 ## Use Cases
 
-- **Index discovery**: Find all available indexes in your deployment
-- **Administrative tasks**: List indexes for management operations
-- **Application initialization**: Verify required indexes exist
-- **Monitoring**: Track index inventory across environments
+- **Collection discovery**: Find all available collections in your deployment
+- **Administrative tasks**: List collections for management operations
+- **Application initialization**: Verify required collections exist
+- **Monitoring**: Track collection inventory across environments

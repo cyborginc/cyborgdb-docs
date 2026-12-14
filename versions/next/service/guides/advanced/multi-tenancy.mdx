@@ -13,13 +13,13 @@ This page is the operator playbook: how to enable RBAC, mint and revoke users, a
 
 | Mode | Enabled by | Who can call what |
 |---|---|---|
-| **Unauthenticated (default)** | `CYBORGDB_SERVICE_ROOT_KEY` unset | Authentication is disabled — every request is accepted, with or without an `X-API-Key` header. No user routes available. |
-| **RBAC** | `CYBORGDB_SERVICE_ROOT_KEY` set | The root key has admin (mint/list/revoke users, create/train/delete indexes). Per-user `cdbk_…` keys are scoped to one index with `read` / `write` permissions. |
+| **Unauthenticated (default)** | `CYBORGDB_ROOT_API_KEY` unset | Authentication is disabled — every request is accepted, with or without an `X-API-Key` header. No user routes available. |
+| **RBAC** | `CYBORGDB_ROOT_API_KEY` set | The root key has admin (mint/list/revoke users, create/train/delete indexes). Per-user `cdbk_…` keys are scoped to one index with `read` / `write` permissions. |
 
 You enable RBAC by setting the root key at startup:
 
 ```bash
-export CYBORGDB_SERVICE_ROOT_KEY=cyborg_your_root_key   # opt-in: enables RBAC
+export CYBORGDB_ROOT_API_KEY=cyborg_your_root_key   # opt-in: enables RBAC
 cyborgdb-service
 ```
 
@@ -27,10 +27,12 @@ Or via YAML:
 
 ```yaml cyborgdb.yaml
 service:
-  cyborgdb_service_root_key: ${CYBORGDB_SERVICE_ROOT_KEY}
+  cyborgdb_root_api_key: ${CYBORGDB_ROOT_API_KEY}
 ```
 
-<Warning>The root key has admin privileges; treat it like a master credential. Pick a fresh value — don't reuse the `CYBORGDB_API_KEY` license key, which is a separate, non-authentication key (sending it as `X-API-Key` is rejected with 401).</Warning>
+<Note>`CYBORGDB_ROOT_API_KEY` was named `CYBORGDB_SERVICE_ROOT_KEY` in v0.18; the deprecated name still works, with a warning at startup.</Note>
+
+<Warning>The root key has admin privileges; treat it like a master credential. Pick a fresh value — don't reuse the `CYBORGDB_LICENSE_KEY` license key, which is a separate, non-authentication key (sending it as `X-API-Key` is rejected with 401).</Warning>
 
 ## Key kinds
 
@@ -38,11 +40,11 @@ When RBAC is on, the service classifies every `X-API-Key` request header:
 
 | Kind | Header value | What it can do |
 |---|---|---|
-| `root` | `CYBORGDB_SERVICE_ROOT_KEY` | Full admin: create/train/delete indexes; mint/list/revoke users; all data operations. |
-| `user` | A `cdbk_…` token minted via `POST /v1/indexes/{name}/users` | Data operations on **one** index, gated by the `read` / `write` permission set requested at mint time. Cannot create/delete indexes or manage users. |
-| *(anything else)* | Any other value — including the `CYBORGDB_API_KEY` license key — or no header at all | Rejected with `401`. (`GET /health` is exempt — it never requires a key.) |
+| `root` | `CYBORGDB_ROOT_API_KEY` | Full admin: create/train/delete indexes; mint/list/revoke users; all data operations. |
+| `user` | A `cdbk_…` token minted via `POST /v1/collections/{collection_name}/users` | Data operations on **one** index, gated by the `read` / `write` permission set requested at mint time. Cannot create/delete indexes or manage users. |
+| *(anything else)* | Any other value — including the `CYBORGDB_LICENSE_KEY` license key — or no header at all | Rejected with `401`. (`GET /health` is exempt — it never requires a key.) |
 
-If `CYBORGDB_SERVICE_ROOT_KEY` is unset, authentication is disabled entirely — RBAC is strictly opt-in.
+If `CYBORGDB_ROOT_API_KEY` is unset, authentication is disabled entirely — RBAC is strictly opt-in.
 
 ## Provisioning users
 
@@ -50,12 +52,13 @@ A user is **scoped to exactly one index**, with a non-empty subset of `{"read", 
 
 <CodeGroup>
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
-     -H "X-API-Key: $CYBORGDB_SERVICE_ROOT_KEY" \
+curl -X POST "http://localhost:8000/v1/collections/documents/users" \
+     -H "X-API-Key: $CYBORGDB_ROOT_API_KEY" \
      -H "Content-Type: application/json" \
      -d '{
        "permissions": ["read", "write"]
      }'
+# SDK-supplied (non-KMS) index: also pass -H "X-Encryption-Key: $ENCRYPTION_KEY"
 # Response (returned ONCE — capture it):
 # { "user_id": "ab12…", "api_key": "cdbk_…" }
 ```
@@ -113,12 +116,12 @@ index.query(query_vectors=[0.1]*384, top_k=5)
 <CodeGroup>
 ```bash cURL icon="rectangle-terminal"
 # List
-curl -X GET "http://localhost:8000/v1/indexes/documents/users" \
-     -H "X-API-Key: $CYBORGDB_SERVICE_ROOT_KEY"
+curl -X GET "http://localhost:8000/v1/collections/documents/users" \
+     -H "X-API-Key: $CYBORGDB_ROOT_API_KEY"
 
 # Revoke
-curl -X DELETE "http://localhost:8000/v1/indexes/documents/users/ab12…" \
-     -H "X-API-Key: $CYBORGDB_SERVICE_ROOT_KEY"
+curl -X DELETE "http://localhost:8000/v1/collections/documents/users/ab12…" \
+     -H "X-API-Key: $CYBORGDB_ROOT_API_KEY"
 ```
 
 ```python Python SDK icon="python"
@@ -144,9 +147,9 @@ Revocation is **cryptographic, not policy-based**: the service erases that user'
 
 ## SDK-supplied indexes
 
-Per-user keys work on **both** key-management paths — KMS-backed indexes (`kms_name=…`) and SDK-supplied indexes (`index_key=…`). The index KEK is needed only at **mint time**, to unwrap the root DEK and re-wrap it under the new user: for KMS-backed indexes the service resolves the KEK server-side, while for SDK-supplied indexes you pass it on the `create_user` call (`index_key` in the POST body). From then on the user authenticates with their `cdbk_…` token alone — the service opens the index via the user's own wrapped DEK, so no index KEK is involved on their requests, on either path.
+Per-user keys work on **both** key-management paths — KMS-backed indexes (`kms_name=…`) and SDK-supplied indexes (`encryption_key=…`). The index KEK is needed only at **mint time**, to unwrap the root DEK and re-wrap it under the new user: for KMS-backed indexes the service resolves the KEK server-side, while for SDK-supplied indexes you pass it on the `create_user` call (the `X-Encryption-Key` header — like `GET`/`DELETE`, the `POST` takes the key in the header, not the body). From then on the user authenticates with their `cdbk_…` token alone — the service opens the index via the user's own wrapped DEK, so no index KEK is involved on their requests, on either path.
 
-One difference remains on SDK-supplied indexes: **auto-training after a user's upsert is skipped**, because the training job runs out-of-band with the index KEK and the service holds none for a `provider: none` index. The skip is per-caller, not per-index: a root upsert that supplies `index_key` still triggers auto-training on the same index. So to keep an SDK-supplied index trained under user writes, either train it explicitly with the root key (supplying `index_key`), upsert as root when practical, or migrate to KMS-backed (see [Managing Encryption Keys → Migrating](./managing-keys#migrating-from-sdk-supplied-to-kms-backed)).
+One difference remains on SDK-supplied indexes: **auto-training after a user's upsert is skipped**, because the training job runs out-of-band with the index KEK and the service holds none for a `provider: none` index. The skip is per-caller, not per-index: a root upsert that supplies `encryption_key` still triggers auto-training on the same index. So to keep an SDK-supplied index trained under user writes, either train it explicitly with the root key (supplying `encryption_key`), upsert as root when practical, or migrate to KMS-backed (see [Managing Encryption Keys → Migrating](./managing-keys#migrating-from-sdk-supplied-to-kms-backed)).
 
 <Note>KMS-backed indexes stay the smoother fit for multi-tenancy: minting needs no key material in the request, and auto-training keeps working for user writes. But it is a recommendation, not a requirement.</Note>
 
@@ -171,11 +174,11 @@ A typical operator workflow for onboarding a new tenant:
     </Step>
     <Step title="Create the tenant's index (root)">
         ```bash
-        curl -X POST "http://localhost:8000/v1/indexes/create" \
-             -H "X-API-Key: $CYBORGDB_SERVICE_ROOT_KEY" \
+        curl -X POST "http://localhost:8000/v1/collections/create" \
+             -H "X-API-Key: $CYBORGDB_ROOT_API_KEY" \
              -H "Content-Type: application/json" \
              -d '{
-               "index_name": "acme-documents",
+               "collection_name": "acme-documents",
                "kms_name": "tenant-acme",
                "dimension": 384,
                "metric": "cosine"
@@ -184,8 +187,8 @@ A typical operator workflow for onboarding a new tenant:
     </Step>
     <Step title="Mint a user key for the tenant (root)">
         ```bash
-        curl -X POST "http://localhost:8000/v1/indexes/acme-documents/users" \
-             -H "X-API-Key: $CYBORGDB_SERVICE_ROOT_KEY" \
+        curl -X POST "http://localhost:8000/v1/collections/acme-documents/users" \
+             -H "X-API-Key: $CYBORGDB_ROOT_API_KEY" \
              -H "Content-Type: application/json" \
              -d '{ "permissions": ["read", "write"] }'
         ```
@@ -196,8 +199,8 @@ A typical operator workflow for onboarding a new tenant:
     </Step>
     <Step title="Revoke when access ends">
         ```bash
-        curl -X DELETE "http://localhost:8000/v1/indexes/acme-documents/users/<user_id>" \
-             -H "X-API-Key: $CYBORGDB_SERVICE_ROOT_KEY"
+        curl -X DELETE "http://localhost:8000/v1/collections/acme-documents/users/<user_id>" \
+             -H "X-API-Key: $CYBORGDB_ROOT_API_KEY"
         ```
         Revocation is immediate — the tenant's next request fails with 401.
     </Step>
@@ -212,5 +215,5 @@ A typical operator workflow for onboarding a new tenant:
 ## See also
 
 - [Per-Index KMS & BYOK](./kms-byok) — required for per-user keys.
-- [Environment Variables](./env-vars) — `CYBORGDB_SERVICE_ROOT_KEY`, `INDEX_KEK_CACHE_TTL_SECONDS`.
+- [Environment Variables](./env-vars) — `CYBORGDB_ROOT_API_KEY`, `INDEX_KEK_CACHE_TTL_SECONDS`.
 - REST API: [Create User](../../rest-api/users/create-user), [List Users](../../rest-api/users/list-users), [Delete User](../../rest-api/users/delete-user).

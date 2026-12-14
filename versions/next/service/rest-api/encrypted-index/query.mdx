@@ -8,6 +8,10 @@ noindex: true
 
 Retrieve the nearest neighbors for a given query vector. Passing `text` alongside `query_vectors` turns this into a **hybrid** query that fuses BM25 full-text ranking with the vector ranking (see [Full-Text and Hybrid Search](../../guides/data-operations/bm25-search)). Adding `filters` on top composes with either form — including a **three-way** query (vector + BM25 + metadata); see [Combining search legs](#combining-search-legs).
 
+<Note>
+**Renamed in this release.** `collection_name`, `encryption_key`, and `query_document` replace the deprecated `index_name`, `index_key`, and `query_contents`. The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
+
 ## Authentication
 
 Required - API key via `X-API-Key` header:
@@ -16,7 +20,7 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
@@ -24,8 +28,8 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "query_vectors": [0.1, 0.2, 0.3, 0.4],
   "top_k": 10,
   "n_probes": 1,
@@ -39,8 +43,8 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "query_vectors": [
     [0.1, 0.2, 0.3, 0.4],
     [0.5, 0.6, 0.7, 0.8]
@@ -57,9 +61,9 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 ```json
 {
-  "index_name": "semantic_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
-  "query_contents": "Find documents about machine learning",
+  "collection_name": "semantic_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
+  "query_document": "Find documents about machine learning",
   "top_k": 10,
   "filters": {"type": "research"},
   "include": ["distance", "metadata"]
@@ -67,20 +71,20 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the target index
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the target collection
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="query_vectors" type="array[number] | array[array[number]]">
     Query vector(s) for similarity search:
     - Single query: `[0.1, 0.2, 0.3, ...]` (1D array)
     - Batch query: `[[0.1, 0.2, ...], [0.4, 0.5, ...]]` (2D array)
-    Required unless `query_contents` is provided
+    Required unless `query_document` is provided
   </ParamField>
-  <ParamField body="query_contents" type="string">
-    Text content for semantic search (requires index with `embedding_model`).
+  <ParamField body="query_document" type="string">
+    Text content for semantic search (requires a collection with `embedding_model`).
     Alternative to `query_vectors` for automatic embedding generation
   </ParamField>
   <ParamField body="top_k" type="integer" default={100}>
@@ -99,7 +103,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     MongoDB-style metadata filters
   </ParamField>
   <ParamField body="include" type="array[string]" default={[]}>
-    Fields to include in response. `id` is always returned. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"contents"` or `"vector"` — is rejected with `422` before the query runs. To retrieve stored vectors or contents, call `POST /v1/vectors/get` (or the SDK's `get`) with the matching IDs afterwards.
+    Fields to include in response. `id` is always returned. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"document"` or `"vector"` — is rejected with `422` before the query runs. To retrieve stored vectors or documents, call `POST /v1/vectors/get` (or the SDK's `get`) with the matching IDs afterwards.
     <Expandable title="include options">
       <ParamField body="distance" type="string">
         Include distance/similarity score to query vector (pure vector query only)
@@ -110,7 +114,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     </Expandable>
   </ParamField>
   <ParamField body="text" type="string">
-    Query text for a BM25 full-text leg. Setting it makes the query **hybrid**: the BM25 ranking is fused with the vector ranking by weighted RRF and each result carries `score` instead of `distance`. Requires an index with at least one `full_text` field. A `query_vectors` value is still required even with `text` set — it fixes the batch shape.
+    Query text for a BM25 full-text leg. Setting it makes the query **hybrid**: the BM25 ranking is fused with the vector ranking by weighted RRF and each result carries `score` instead of `distance`. Requires a collection with at least one `full_text` field. A `query_vectors` value is still required even with `text` set — it fixes the batch shape.
   </ParamField>
   <ParamField body="text_fields" type="array[string]">
     Which `full_text` fields the text leg searches. Omitted means all designated fields. Naming a non-`full_text` field returns 400.
@@ -137,7 +141,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ## Response
 
 ### Single Query Response
-When `query_vectors` is a 1D array or `query_contents` is used:
+When `query_vectors` is a 1D array or `query_document` is used:
 
 ```json
 {
@@ -210,7 +214,7 @@ Use MongoDB-style query operators:
 
 **Supported operators:** `$eq`, `$ne`, `$in`, `$nin`, `$exists`, `$gt`, `$gte`, `$lt`, `$lte`, `$regex`, `$contains`, combined with `$and`, `$or`, `$nor`, `$not`
 
-Filtering works on any metadata field; the index's `metadata_schema` only decides *how* a filter is resolved — fields marked `filterable` (the default) are answered from the inverted index, and `$regex` / `$contains` are answered from the regex dictionary on `pattern` fields. Anything else falls back to a post-filter over the decrypted metadata, which is correct but slower. Dates have no native type: store and filter them as epoch milliseconds.
+Filtering works on any metadata field; the collection's `metadata_schema` only decides *how* a filter is resolved — fields marked `filterable` (the default) are answered from the inverted index, and `$regex` / `$contains` are answered from the regex dictionary on `pattern` fields. Anything else falls back to a post-filter over the decrypted metadata, which is correct but slower. Dates have no native type: store and filter them as epoch milliseconds.
 
 ## Combining Search Legs
 
@@ -234,22 +238,22 @@ On a three-way query the filter is resolved **once**, before retrieval, and the 
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Invalid values (e.g. vector dimension mismatch with the index), or a hybrid-parameter violation — a filter disallowed on a hybrid (`text`) query (see the Note above), `text` on an index with no `full_text` field, a `text_fields` entry that is not a `full_text` field, a text knob (`text_fields` / `text_field_weights` / `require_all_terms`) without `text`, `alpha` outside `[0, 1]`, `rrf_k <= 0`, or `window_mult < 1`
+        Invalid values (e.g. vector dimension mismatch with the collection), a missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), an `encryption_key` sent for a KMS-backed collection, or a hybrid-parameter violation — a filter disallowed on a hybrid (`text`) query (see the Note above), `text` on a collection with no `full_text` field, a `text_fields` entry that is not a `full_text` field, a text knob (`text_fields` / `text_field_weights` / `require_all_terms`) without `text`, `alpha` outside `[0, 1]`, `rrf_k <= 0`, or `window_mult < 1`
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Request body failed validation (missing/mistyped fields, or an `include` value other than `"distance"` / `"metadata"` — the `detail` names the bad value and lists the accepted ones).
+        Request body failed validation (missing/mistyped fields, a deprecated alias sent alongside its new name, or an `include` value other than `"distance"` / `"metadata"` — the `detail` names the bad value and lists the accepted ones).
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
     </Accordion>
     <Accordion title="503 Service Unavailable">
-        Embedding model unavailable (semantic search via `query_contents`)
+        Embedding model unavailable (semantic search via `query_document`)
     </Accordion>
 </AccordionGroup>
 
@@ -261,8 +265,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.1, 0.2, 0.3, 0.4],
        "top_k": 5
      }'
@@ -274,8 +278,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.1, 0.2, 0.3, 0.4],
        "top_k": 10,
        "filters": {
@@ -295,9 +299,9 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "semantic_index",
-       "index_key": "your_64_character_hex_key_here",
-       "query_contents": "Find documents about machine learning",
+       "collection_name": "semantic_collection",
+       "encryption_key": "your_64_character_hex_key_here",
+       "query_document": "Find documents about machine learning",
        "top_k": 10,
        "filters": {"type": "research"}
      }'
@@ -305,14 +309,14 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
 
 **Hybrid Query (BM25 + Vector):**
 ```bash
-# Requires an index created with at least one full_text field.
+# Requires a collection created with at least one full_text field.
 # Each result carries `score` instead of `distance`.
 curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.1, 0.2, 0.3, 0.4],
        "text": "encrypted search",
        "top_k": 10,
@@ -330,8 +334,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.1, 0.2, 0.3, 0.4],
        "text": "encrypted search",
        "filters": {
@@ -352,8 +356,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [
          [0.1, 0.2, 0.3, 0.4],
          [0.5, 0.6, 0.7, 0.8],
@@ -370,8 +374,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.1, 0.2, 0.3, 0.4],
        "top_k": 20,
        "n_probes": 10,
@@ -380,6 +384,6 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      }'
 ```
 
-<Note>If `embedding_model` is configured for the index, you can use either `query_vectors` for direct vector search or `query_contents` for text-based semantic search.</Note>
+<Note>If `embedding_model` is configured for the collection, you can use either `query_vectors` for direct vector search or `query_document` for text-based semantic search.</Note>
 
 <Tip>Higher `n_probes`, `rerank_mult`, and `greedy=true` all increase recall but reduce query performance. Start with defaults and adjust based on your recall requirements.</Tip>

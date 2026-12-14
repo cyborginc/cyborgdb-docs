@@ -1,31 +1,33 @@
 ---
-title: "Create Index"
+title: "Create Collection"
 mode: "wide"
-api: "POST /v1/indexes/create"
+api: "POST /v1/collections/create"
 playground: "simple"
 noindex: true
 ---
 
-Create a new encrypted index.
+Create a new encrypted collection.
+
+<Note>v0.19 renames *index* to *collection*: this endpoint is `POST /v1/collections/create`, and the request fields are `collection_name` / `encryption_key`. The deprecated spellings — `POST /v1/indexes/create`, `index_name`, `index_key` — still work but will be removed. A request may use either name but not both: sending `collection_name` **and** `index_name` (or `encryption_key` **and** `index_key`) is rejected with 422.</Note>
 
 <Note>There is a single index type. Configuration parameters (`dimension`, `metric`, `embedding_model`, `storage_precision`) are top-level fields; the `index_config` object and the IVFFlat/IVFPQ/IVFSQ distinction from earlier versions no longer apply.</Note>
 
 ## Authentication
 
-Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) keys are rejected with `403` — a per-user credential operates on data, not index lifecycle:
+Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) keys are rejected with `403` — a per-user credential operates on data, not collection lifecycle:
 
 ```http
 X-API-Key: cyborg_your_api_key_here
 ```
 
-When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "dimension": 384,
   "metric": "euclidean",
   "embedding_model": "all-MiniLM-L6-v2",
@@ -38,20 +40,20 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Unique name for the index.
+  <ParamField body="collection_name" type="string" required="true">
+    Unique name for the collection. (Deprecated alias: `index_name`.)
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required when `kms_name` is omitted (SDK-supplied KEK path). Must be omitted when `kms_name` is set — supplying both is always rejected with 400.
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required when `kms_name` is omitted (SDK-supplied KEK path). Must be omitted when `kms_name` is set — supplying both is always rejected with 400. (Deprecated alias: `index_key`.)
   </ParamField>
   <ParamField body="kms_name" type="string">
-    Name of a `kms.registry` entry in the service YAML configuration. When supplied, the service generates a fresh KEK, wraps it under the named provider (e.g. `aws-kms`), and persists the envelope. The SDK never sees the plaintext key. Mutually exclusive with `index_key`.
+    Name of a `kms.registry` entry in the service YAML configuration. When supplied, the service generates a fresh KEK, wraps it under the named provider (e.g. `aws-kms`), and persists the envelope. The SDK never sees the plaintext key. Mutually exclusive with `encryption_key`.
   </ParamField>
   <ParamField body="dimension" type="integer">
     Vector dimensionality. If omitted, the server auto-detects from the first upsert.
   </ParamField>
   <ParamField body="metric" type="string">
-    Distance metric. Options: `euclidean`, `squared_euclidean`, `cosine`. Defaults to the server's default (`euclidean`).
+    Distance metric — an enum: `euclidean`, `squared_euclidean`, or `cosine`. Any other value is rejected with 422 (in earlier versions a typo traveled into the engine). Defaults to `euclidean`.
   </ParamField>
   <ParamField body="embedding_model" type="string">
     Optional embedding model name for automatic embedding generation on upsert/query. Must be one of the built-in models returned by [List Embedding Models](./list-embedding-models). When set, `dimension` is inferred from the model and may be omitted.
@@ -86,10 +88,10 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 
 ## Key Management Modes
 
-Exactly one of `index_key` / `kms_name` must be supplied:
+Exactly one of `encryption_key` / `kms_name` must be supplied:
 
-- **SDK-supplied KEK** (set `index_key`, omit `kms_name`) — the service records the index with `provider: none`. The same key must be re-supplied on every subsequent request (load, query, upsert, etc.).
-- **KMS-backed** (set `kms_name`, omit `index_key`) — the service generates the KEK, wraps it under the named registry slot, and persists the envelope. Subsequent requests omit `index_key` entirely; the service resolves it from the index's stored key envelope.
+- **SDK-supplied KEK** (set `encryption_key`, omit `kms_name`) — the service records the collection with `provider: none`. The same key must be re-supplied on every subsequent request (load, query, upsert, etc.).
+- **KMS-backed** (set `kms_name`, omit `encryption_key`) — the service generates the KEK, wraps it under the named registry slot, and persists the envelope. Subsequent requests omit `encryption_key` entirely; the service resolves it from the collection's stored key envelope.
 
 Supplying both is rejected with 400, regardless of the registry slot's provider type. (The `none` provider is not addressable by name — omit `kms_name` to use the SDK-supplied path.)
 
@@ -103,14 +105,14 @@ Supplying both is rejected with 400, regardless of the registry slot's provider 
 
 On `/v1/vectors/query` the schema is a performance hint: filters that miss the index fall back to a post-filter over the decrypted metadata, same rows either way. On `/v1/vectors/query_metadata` it is enforced — `$regex` / `$contains` on a non-`pattern` field, or any filter on a `filterable: false` field, is rejected with 400.
 
-The recorded policy is echoed back on `POST /v1/indexes/describe` under `metadata_schema` (empty object when the index uses the default posture).
+The recorded policy is echoed back on `POST /v1/collections/describe` under `metadata_schema` (empty object when the collection uses the default posture).
 
 ## Response
 
 ```json
 {
   "status": "success",
-  "message": "Index 'my_index' created successfully"
+  "message": "Collection 'my_collection' created successfully"
 }
 ```
 
@@ -118,7 +120,7 @@ The recorded policy is echoed back on `POST /v1/indexes/describe` under `metadat
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Index name already exists. Also raised for missing/conflicting key parameters (both `index_key` and `kms_name` supplied, or neither), and for BM25 parameter violations: `bm25_k1` / `bm25_b` supplied for an index with no `full_text` field, `bm25_k1 < 0`, `bm25_b` outside `[0, 1]`, or a `text_fields` entry naming a field the schema sets `full_text=false`
+        Collection name already exists. Also raised for missing/conflicting key parameters (both `encryption_key` and `kms_name` supplied, or neither), and for BM25 parameter violations: `bm25_k1` / `bm25_b` supplied for a collection with no `full_text` field, `bm25_k1 < 0`, `bm25_b` outside `[0, 1]`, or a `text_fields` entry naming a field the schema sets `full_text=false`
     </Accordion>
     <Accordion title="401 Unauthorized">
         Authentication failed (invalid API key)
@@ -127,7 +129,7 @@ The recorded policy is echoed back on `POST /v1/indexes/describe` under `metadat
         Authenticated with a per-user (`cdbk_`) key — this operation requires the admin (root) API key
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Invalid request parameters — including `metadata_schema` with `pattern=true` but `filterable=false`, `full_text=true` combined with `pattern=true` or an explicit `filterable=true`, an empty field name, or an empty `text_fields` entry
+        Invalid request parameters — including an invalid `metric` value, a new name sent together with its deprecated alias (e.g. `collection_name` + `index_name`), `metadata_schema` with `pattern=true` but `filterable=false`, `full_text=true` combined with `pattern=true` or an explicit `filterable=true`, an empty field name, or an empty `text_fields` entry
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -141,23 +143,23 @@ The recorded policy is echoed back on `POST /v1/indexes/describe` under `metadat
 
 **Basic (SDK-supplied key):**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "dimension": 384
      }'
 ```
 
 **KMS-backed:**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "kms_index",
+       "collection_name": "kms_collection",
        "kms_name": "prod-aws",
        "dimension": 384
      }'
@@ -165,24 +167,24 @@ curl -X POST "http://localhost:8000/v1/indexes/create" \
 
 **With auto-embedding:**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "semantic_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "semantic_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "embedding_model": "all-MiniLM-L6-v2"
      }'
 ```
 
 **Float16 storage for reduced footprint:**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "compact_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "compact_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "dimension": 768,
        "storage_precision": "float16"
      }'
@@ -190,12 +192,12 @@ curl -X POST "http://localhost:8000/v1/indexes/create" \
 
 **With per-field metadata policy:**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "docs_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "docs_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "dimension": 384,
        "metadata_schema": {
          "title": {"filterable": true, "pattern": true},
@@ -205,5 +207,5 @@ curl -X POST "http://localhost:8000/v1/indexes/create" \
 ```
 
 <Note>
-When `embedding_model` is specified, `dimension` is optional — the server infers it from the model. The index will automatically generate embeddings for text content during upsert operations.
+When `embedding_model` is specified, `dimension` is optional — the server infers it from the model. The collection will automatically generate embeddings for text content during upsert operations.
 </Note>

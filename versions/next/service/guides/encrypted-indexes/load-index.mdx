@@ -99,15 +99,16 @@ func main() {
 
 ```bash cURL icon="rectangle-terminal"
 # The REST API is stateless - no explicit "load" needed
-# Simply use the index_name and index_key in subsequent operations
+# Simply use the collection_name and encryption_key in subsequent operations
+# (deprecated names index_name / index_key still accepted)
 
 # Example: Query an existing index directly
 curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.1, 0.2, 0.3, 0.4],
        "top_k": 5
      }'

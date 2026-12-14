@@ -5,7 +5,7 @@ mode: "wide"
 noindex: true
 ---
 
-CyborgDB Service v0.18 supports per-index Key Management Service
+CyborgDB Service supports per-index Key Management Service
 (KMS) integration: each index can be wrapped by its own
 operator-managed key, optionally living in a customer's own AWS
 account (Bring Your Own KMS). The SDK never holds long-term
@@ -17,8 +17,10 @@ covered separately under [Managing Encryption Keys](./managing-keys).
 </Note>
 
 <Warning>
-**When KMS-backed, omit `index_key` everywhere.** Migrating an index from the SDK-supplied path to KMS-backed means **removing `index_key` from every call** — `create_index`, `load_index`, `describe_index`, `train`, `upsert`, `query`, `get`, `delete`, `list_ids`, `query_metadata`, `delete_index`, and the user-management calls. The service resolves the KEK server-side from the index's stored key envelope; supplying `index_key` for a KMS-backed index is rejected with HTTP 400. If your code still passes a key, the rejection is loud — but worth a single search-and-clean pass before you ramp.
+**When KMS-backed, omit `encryption_key` everywhere.** Migrating an index from the SDK-supplied path to KMS-backed means **removing the encryption key from every call** — `create_index`, `load_index`, `describe_index`, `train`, `upsert`, `query`, `get`, `delete`, `list_ids`, `query_metadata`, `delete_index`, and the user-management calls. The service resolves the KEK server-side from the index's stored key envelope; supplying a key for a KMS-backed index is rejected with HTTP 400 (`kind: invalid_argument`). If your code still passes a key, the rejection is loud — but worth a single search-and-clean pass before you ramp.
 </Warning>
+
+<Note>**Renamed in this release.** The REST field `index_key` is now `encryption_key` (and the `X-Index-Key` header on user-management routes is now `X-Encryption-Key`). The deprecated names still work but may not be sent together with the new ones. This page uses the new names.</Note>
 
 ## AWS access — what the service expects
 
@@ -81,12 +83,12 @@ CyborgDB Service uses a two-key hierarchy per index:
 
 There are exactly two ways to provision a CyborgDB index:
 
-| Mode | `kms_name` | `index_key` | KEK lives in… | SDK behavior |
+| Mode | `kms_name` | `encryption_key` | KEK lives in… | SDK behavior |
 |------|------------|-------------|----------------|--------------|
-| **KMS-backed** | a registry slot | omitted | the KMS provider | SDK omits `index_key` on every call; service resolves the KEK on demand. |
-| **SDK-supplied** | omitted | 32 bytes from caller | the SDK client only | SDK supplies the same `index_key` on every call. Persisted envelope records `provider: none`. |
+| **KMS-backed** | a registry slot | omitted | the KMS provider | SDK omits `encryption_key` on every call; service resolves the KEK on demand. |
+| **SDK-supplied** | omitted | 32 bytes from caller | the SDK client only | SDK supplies the same `encryption_key` on every call. Persisted envelope records `provider: none`. |
 
-Supplying both `kms_name` **and** `index_key` is rejected with a 400.
+Supplying both `kms_name` **and** `encryption_key` is rejected with a 400.
 Supplying neither is also a 400.
 
 ## YAML Registry
@@ -110,11 +112,14 @@ kms:
       role_arn:    ${ACME_BYOK_ROLE_ARN}       # BYOK: customer's AWS role
       external_id: ${ACME_BYOK_EXTERNAL_ID}
       role_session_name: cyborgdb-acme         # see note below
+      # endpoint: https://vpce-....vpce.amazonaws.com   # optional, see note below
 ```
 
 <Note>String values support env-var substitution: `${VAR}` (required, fails on startup if unset) and `${VAR:-default}` (uses the default when unset). Use this to keep BYOK role ARNs and external IDs out of the checked-in file.</Note>
 
 <Note>`role_session_name` defaults to `cyborgdb-<key_id>` (with any `alias/` prefix removed). STS rejects session names containing `/` or `:`, so set `role_session_name` explicitly on any BYOK slot whose `key_id` is a path-style name (such as `customers/acme/kek`) or an ARN.</Note>
+
+<Note>`endpoint` (optional) replaces the AWS endpoint for the slot's key service — e.g. a VPC interface endpoint or LocalStack. It is not part of the persisted triple: changing it re-wraps nothing. Use `https:` — plain `http` sends key material unencrypted, and startup warns about any http endpoint that is not on the same machine.</Note>
 
 ### Provider types
 
@@ -130,7 +135,7 @@ cross-account access (BYOK) — the service calls `sts:AssumeRole`
 before reaching the key.
 
 There is no registry slot for the SDK-supplied path. Omit
-`kms_name` entirely from `create_index` and supply `index_key`
+`kms_name` entirely from `create_index` and supply `encryption_key`
 directly; the persisted envelope records `provider: none`.
 
 ### Caching and revocation
@@ -219,12 +224,12 @@ results, err := index.Query(ctx, cyborgdb.QueryParams{QueryVector: queryVector, 
 ```
 
 ```bash cURL icon="rectangle-terminal"
-# Create index — note: no index_key, just kms_name
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+# Create collection — note: no encryption_key, just kms_name
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "documents",
+       "collection_name": "documents",
        "kms_name": "vendor-default",
        "dimension": 384,
        "metric": "cosine"
@@ -233,7 +238,7 @@ curl -X POST "http://localhost:8000/v1/indexes/create" \
 </CodeGroup>
 
 On every subsequent request for this index — `load_index`, `upsert`,
-`query`, `delete` — the SDK omits `index_key`. The service looks up
+`query`, `delete` — the SDK omits the key. The service looks up
 the index's persisted envelope, resolves the KEK via the named KMS
 slot (cache hit, or fresh wrap/unwrap on miss), and uses it to
 open the index.
@@ -381,6 +386,33 @@ follows:
   Requests for those indexes fail with HTTP 401 until the slot is
   restored.
 
+## Operating KMS-backed indexes
+
+This applies to every KMS slot, BYOK or not.
+
+### During a KMS outage
+
+When a slot's key service (Secrets Manager or KMS) stops answering, times out, or fails on its own side:
+
+- **Callers get `503`, not `401`.** The body has `"kind": "unavailable"` and the response a `Retry-After` header: retry after that interval; the key is fine. A `401` still means the key itself: a slot removed from the config, access denied, or a disabled, deleted or revoked key. A request that sends no key at all for an SDK-keyed index is a `400` (`invalid_argument`).
+- **It costs a request seconds, not minutes.** The first requests to find the provider down fail within `KMS_TIMEOUT_SECONDS` (default 10). The slot then fails its calls at once for `KMS_UNAVAILABLE_COOLDOWN_SECONDS` (default 5), after which one call is let through to check whether it is back. Success ends the outage; failure starts another cooldown.
+- **Other slots keep working.** Each slot's cooldown is tracked on its own, so one customer's KMS outage does not put another customer's slot into cooldown, and indexes that do not use KMS never wait on it. All slots share one limit of `KMS_MAX_CONCURRENT_CALLS` (default 16) KMS calls in flight, and one slot may hold at most half of it. A call past either limit fails at once with `503` and `Retry-After: 1` rather than queueing.
+- **Recently used indexes keep working for a while.** A key unwrapped in the last `INDEX_KEK_CACHE_TTL_SECONDS` (default 60) is served from memory without calling KMS.
+
+`/v1/health` stays `200` during an outage, so a container healthcheck or load balancer does not restart or drain replicas over something a restart cannot fix. The body says what KMS is doing:
+
+| Field | Value |
+|---|---|
+| `kms` | `ok`, `degraded` while any slot's provider has stopped answering, or `disabled` with no slot configured |
+| `kms_degraded_slots` | how many slots are failing fast; present only while `degraded`. A count, never slot names |
+| `kms_last_failure` | when a call last found a provider not answering (RFC 3339, UTC); kept after recovery |
+
+Health is learnt from real requests; the service never probes KMS on its own. An idle deployment can therefore stay `degraded` until the next KMS request succeeds — compare `kms_last_failure` with the current time to tell a stale mark from a live outage.
+
+The service log has a `WARN` line for each change (`KMS provider stopped answering; failing its calls fast` / `KMS provider answering again`, both with `kms_name`), and every failed request logs `KMS provider unavailable` with the slot, whether it was throttled, and the provider's own error.
+
+The timeout, attempt count, concurrency limit, and cooldown are tunable — see the `KMS_*` variables in [Environment Variables](./env-vars#optional-environment-variables).
+
 ## Troubleshooting
 
 <AccordionGroup>
@@ -405,26 +437,25 @@ follows:
         The Secrets Manager value is the wrong size. Replace with
         exactly 32 random bytes.
     </Accordion>
-    <Accordion title="Index creation: `index_key must not be supplied alongside kms_name`">
+    <Accordion title="Index creation: `Supply exactly one of encryption_key or kms_name, not both`">
         Supplying both fields is rejected with HTTP 400 regardless
         of provider type. Pick one path per index. Supplying neither
-        is also a 400: `exactly one of kms_name or index_key must be
-        supplied`.
+        is also a 400 (`encryption_key must be 32 bytes, got 0`).
     </Accordion>
-    <Accordion title="`index '<name>' is KMS-backed ... do not supply index_key`">
-        A request for a KMS-backed index included `index_key`
-        (HTTP 400). Remove it from the call.
+    <Accordion title="`collection '<name>' is KMS-backed and the service resolves its key`">
+        A request for a KMS-backed index included `encryption_key`
+        (HTTP 400, `kind: invalid_argument`). Remove it from the call.
     </Accordion>
-    <Accordion title="`Unknown KMS registry entry`">
+    <Accordion title="`unknown kms_name`">
         `kms_name` doesn't match any slot under `kms.registry`
-        (HTTP 400). The error lists the known slots. Check the
-        startup log line `KMS registry loaded (...)`.
+        (HTTP 400). The error does not list the configured slots —
+        check the startup log line `KMS registry loaded (...)`.
     </Accordion>
     <Accordion title="Cached KEK after revoking access">
         Plaintext KEKs are cached for
         `INDEX_KEK_CACHE_TTL_SECONDS` (default 60 s). For tighter
         revocation windows, drop the TTL — at the cost of more KMS
-        calls. There is no live invalidation API in v0.18.
+        calls. There is no live invalidation API.
     </Accordion>
 </AccordionGroup>
 

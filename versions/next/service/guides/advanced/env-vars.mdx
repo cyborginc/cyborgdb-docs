@@ -16,31 +16,35 @@ store). Configure it with `CYBORGDB_DB_TYPE` plus the matching
 `CYBORGDB_DISK_PATH` / `CYBORGDB_S3_*` variables.
 </Note>
 
-## API Key and Tiers
+## License Key and Tiers
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `CYBORGDB_API_KEY` | _(Optional)_ Your CyborgDB license key, forwarded to the core engine. If unset, the service runs in **free tier** mode (per-index cap of 1,000,000 items). Set a paid key for unlimited usage. This is **not** a service-authentication credential — it does not gate access to the REST API. | `cyborg_abc123...` |
+| `CYBORGDB_LICENSE_KEY` | _(Optional)_ Your CyborgDB license key, forwarded to the core engine. If unset, the service runs in **free tier** mode (per-index cap of 1,000,000 items). Set a paid key for unlimited usage. This is **not** a service-authentication credential — it does not gate access to the REST API. Deprecated name: `CYBORGDB_API_KEY`. | `cyborg_abc123...` |
 
 <Note>
-**Free tier vs paid.** `CYBORGDB_API_KEY` is the single switch between the two:
+**Free tier vs paid.** `CYBORGDB_LICENSE_KEY` is the single switch between the two:
 
-- **Unset** → free tier. cyborgdb-core enforces a 1M-item-per-index cap. At startup the service logs `CYBORGDB_API_KEY not set — the service will run in free tier`. For evaluation only.
+- **Unset** → free tier. cyborgdb-core enforces a 1M-item-per-index cap. At startup the service logs that no license key is set and it will run in free tier. For evaluation only.
 - **Set to a paid key** (from the [CyborgDB dashboard](https://cyborgdb.co/new)) → unlimited items, full feature set.
 - **Set to a demo key** (from `cyborgdb.get_demo_api_key()` / `getDemoApiKey()` / `cyborgdb.GetDemoAPIKey(...)`) → also free tier, time-limited. Useful for evaluating without dashboard signup.
 
-This key controls licensing only. Request authentication is a separate concern, gated by `CYBORGDB_SERVICE_ROOT_KEY` (see [RBAC / Multi-Tenancy](#rbac-multi-tenancy)).
+This key controls licensing only. Request authentication is a separate concern, gated by `CYBORGDB_ROOT_API_KEY` (see [RBAC / Multi-Tenancy](#rbac-multi-tenancy)).
+</Note>
+
+<Note>
+**Renamed in this release.** The license key was `CYBORGDB_API_KEY` in v0.18. The service still reads the old name, with a warning at startup — but only when the old name is set *alone*: setting both at once is the intended setup where one environment serves the service and its clients, since `CYBORGDB_API_KEY` remains the name for the API key **clients** send. The service-auth root key was likewise renamed from `CYBORGDB_SERVICE_ROOT_KEY` to `CYBORGDB_ROOT_API_KEY` (old name still works, with a startup warning).
 </Note>
 
 <Warning>Storage configuration is optional — `disk` is used by default.</Warning>
 
 ## RBAC / Multi-Tenancy
 
-`CYBORGDB_SERVICE_ROOT_KEY` is the single source of truth for request authentication. Leave it unset (the default) and authentication is disabled — every request is accepted, and the service logs a startup warning to that effect. Set it and authentication turns on: routes then accept only the root key or a per-user `cdbk_…` token minted under it, sent in the `X-API-Key` header.
+`CYBORGDB_ROOT_API_KEY` (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`) is the single source of truth for request authentication. Leave it unset (the default) and authentication is disabled — every request is accepted, and the service logs a startup warning to that effect. Set it and authentication turns on: routes then accept only the root key or a per-user `cdbk_…` token minted under it, sent in the `X-API-Key` header.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `CYBORGDB_SERVICE_ROOT_KEY` | When set, enables authentication and RBAC. The holder of this key has full admin access and can mint per-user API keys via `POST /v1/indexes/{index_name}/users`. Per-user keys are scoped to one index with `read` / `write` permissions enforced cryptographically. When unset, authentication is disabled. | unset (auth off) |
+| `CYBORGDB_ROOT_API_KEY` | When set, enables authentication and RBAC. The holder of this key has full admin access and can mint per-user API keys via `POST /v1/collections/{collection_name}/users`. Per-user keys are scoped to one index with `read` / `write` permissions enforced cryptographically. When unset, authentication is disabled. Deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`. | unset (auth off) |
 | `INDEX_KEK_CACHE_TTL_SECONDS` | TTL for plaintext index KEKs in the service-side cache. Shorter = faster KMS revocation propagation; longer = fewer KMS calls. | `60` |
 
 See the [Multi-Tenancy guide](./multi-tenancy) for the full operator playbook (key kinds, provisioning users, SDK-supplied indexes, revocation).
@@ -54,7 +58,7 @@ Text `embedding_model` indexes resolve and download their model on first use. Th
 | `CYBORGDB_EMBED_CACHE` | Directory where downloaded embedding models are cached. Mount this on persistent storage so models survive container restarts. | `/app/cyborgdb_data/embed-cache` in Docker; otherwise the embedding backend's default cache location |
 | `CYBORGDB_EMBED_OFFLINE` | When set to `1`, the service never calls out to the model hub. A cache miss fails the request instead of downloading. Set this on air-gapped deployments after pre-populating `CYBORGDB_EMBED_CACHE`. | unset (downloads allowed) |
 
-When a model is unavailable — the hub is unreachable, or `CYBORGDB_EMBED_OFFLINE=1` and the model is not in the cache — upsert and query calls that embed `contents`/`query_contents` return HTTP `503` with a `Retry-After: 30` header. Calls on pre-computed vectors are unaffected.
+When a model is unavailable — the hub is unreachable, or `CYBORGDB_EMBED_OFFLINE=1` and the model is not in the cache — upsert and query calls that embed `document`/`query_document` return HTTP `503` with a `Retry-After: 30` header. Calls on pre-computed vectors are unaffected.
 
 ```bash
 # Air-gapped: pre-populate the cache, then forbid downloads
@@ -99,6 +103,7 @@ AWS S3 or any S3-compatible store (MinIO, Cloudflare R2, …).
 | `CYBORGDB_S3_ACCESS_KEY` | S3 access key ID | Required with `CYBORGDB_S3_ENDPOINT` |
 | `CYBORGDB_S3_SECRET_KEY` | S3 secret access key | Required with `CYBORGDB_S3_ENDPOINT` |
 | `CYBORGDB_S3_SESSION_TOKEN` | Optional temporary session token | Optional |
+| `CYBORGDB_S3_LOCAL_DIR` | Where the S3 backend keeps a local mirror of each store **not** cached in RAM via `CACHE_POLICY_*` (default `~/.cyborgdb/s3`) | Optional |
 
 #### S3 credential resolution
 
@@ -142,7 +147,7 @@ export CYBORGDB_S3_SECRET_KEY=minioadmin
         | `PORT` | HTTP port for the service | `8000` |
         | `CYBORGDB_SERVICE_LOG_LEVEL` | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) | `INFO` |
 
-        <Warning>Request authentication is controlled solely by `CYBORGDB_SERVICE_ROOT_KEY` (see [RBAC / Multi-Tenancy](#rbac-multi-tenancy)). When it is unset, authentication is disabled and every request is accepted — the service logs a startup warning. When it is set, clients must send the root key or a `cdbk_` user token in the `X-API-Key` header, or the request is rejected with 401. This is independent of the free-tier / paid-tier distinction, which is gated only by `CYBORGDB_API_KEY`.</Warning>
+        <Warning>Request authentication is controlled solely by `CYBORGDB_ROOT_API_KEY` (see [RBAC / Multi-Tenancy](#rbac-multi-tenancy)). When it is unset, authentication is disabled and every request is accepted — the service logs a startup warning. When it is set, clients must send the root key or a `cdbk_` user token in the `X-API-Key` header, or the request is rejected with 401. This is independent of the free-tier / paid-tier distinction, which is gated only by `CYBORGDB_LICENSE_KEY`.</Warning>
     </Accordion>
     <Accordion title="TLS / HTTPS">
         | Variable | Description | Default |
@@ -153,8 +158,11 @@ export CYBORGDB_S3_SECRET_KEY=minioadmin
         <Note>HTTPS is enabled automatically when both `SSL_CERT_PATH` and `SSL_KEY_PATH` are set and both files exist. Otherwise the service starts on HTTP.</Note>
     </Accordion>
     <Accordion title="Per-keystore RAM cache">
-        Applied to every newly created index. `cyborgdb-core` caches
-        nothing by default; opt in here per keystore.
+        What the engine caches in RAM alongside an open index, applied
+        to every newly created index. `cyborgdb-core` caches nothing by
+        default; opt in here per keystore. On the S3 backend, the stores
+        left out of the RAM cache are mirrored on local disk under
+        `CYBORGDB_S3_LOCAL_DIR`.
 
         | Variable | Description | Default |
         |----------|-------------|---------|
@@ -165,18 +173,34 @@ export CYBORGDB_S3_SECRET_KEY=minioadmin
     <Accordion title="Performance">
         | Variable | Description | Default |
         |----------|-------------|---------|
-        | `CPU_THREADS` | Worker threads. `0` = auto-detect | `0` |
+        | `CPU_THREADS` | Engine worker threads. `0` = auto-detect | `0` |
+        | `TRAINING_CPU_THREADS` | Threads one training run uses; `0` = all cores (max `1024`). Request calls run single-threaded so concurrent calls don't oversubscribe. Raising it shortens training and takes cores from requests served meanwhile. | `2` |
+        | `INDEXER_CPU_THREADS` | The CPU budget every index's background indexer shares: at most this many threads apply and encode recent writes at once, across the whole process; `0` = all cores (max `1024`). A ceiling, not a reservation — an idle indexer holds no thread, and one busy index may use all of it. Respects the container's CPU limit. Raising it drains large write backlogs faster and takes cores from queries served meanwhile. | half the available cores, at least `1` |
         | `GPU_OPERATIONS` | GPU-accelerated ops: `none`, `upsert`, `train`, `all`, or comma-separated (e.g. `upsert,train`) | `none` |
         | `AUTO_TRAIN_MIN_VECTORS` | An untrained index is trained automatically once it holds more than this many vectors. Trained indexes are retrained automatically as they grow; see [How automatic training works](./train-index#how-automatic-training-works). | `65536` |
-        | `AUTO_TRAIN_DISABLED` | Fully disable post-upsert auto-training and retraining. Explicit `train()` / `POST /v1/indexes/train` still work. Useful for benchmarking a fixed index state or controlling training timing yourself. | `false` |
+        | `AUTO_TRAIN_DISABLED` | Fully disable post-upsert auto-training and retraining. Explicit `train()` / `POST /v1/collections/train` still work. Useful for benchmarking a fixed index state or controlling training timing yourself. | `false` |
 
         <Note>GPU-accelerated query is not yet supported by `cyborgdb-core`. Passing `query` in `GPU_OPERATIONS` is silently ignored.</Note>
     </Accordion>
     <Accordion title="Per-index KMS">
-        Per-index KMS (BYOK) is configured exclusively via the YAML
-        file's `kms.registry` block — see the
-        [KMS / BYOK guide](./kms-byok). The related environment
-        variable is documented above under **RBAC / Multi-Tenancy** (`INDEX_KEK_CACHE_TTL_SECONDS`).
+        Per-index KMS (BYOK) is configured via the YAML file's
+        `kms.registry` block — see the [KMS / BYOK guide](./kms-byok).
+        `INDEX_KEK_CACHE_TTL_SECONDS` is documented above under
+        **RBAC / Multi-Tenancy**. These variables bound what the service
+        does when a KMS provider is slow or down:
+
+        | Variable | Description | Default |
+        |----------|-------------|---------|
+        | `KMS_TIMEOUT_SECONDS` | Longest a KMS call may take, retries included; a provider that has not answered by then fails the request with `503` and a `Retry-After` header. | `10` |
+        | `KMS_MAX_ATTEMPTS` | Attempts per KMS call, the first included. Overrides `AWS_MAX_ATTEMPTS` and `AWS_RETRY_MODE` for KMS. | `2` |
+        | `KMS_MAX_CONCURRENT_CALLS` | KMS calls in flight at once, across every slot; one slot may hold at most half of them. A call past either limit fails at once with `503` rather than waiting. | `16` |
+        | `KMS_UNAVAILABLE_COOLDOWN_SECONDS` | After a slot's provider fails to answer, how long its calls fail at once with `503` before one is let through to check whether it is back. Throttling and key errors do not start it. | `5` |
+
+        A request for a KMS-backed index whose key service is down or
+        throttling fails with `503` and a `Retry-After`: retry it, the
+        key is fine. `/v1/health` stays `200` and reports KMS state in
+        its `kms` field. See
+        [Operating KMS-backed indexes](./kms-byok#operating-kms-backed-indexes).
     </Accordion>
 </AccordionGroup>
 
@@ -197,8 +221,12 @@ service:
   port: 8000
   cyborgdb_service_log_level: INFO
 
+  # Optional: license key (free tier when unset). Deprecated name: cyborgdb_api_key.
+  # cyborgdb_license_key: ${CYBORGDB_LICENSE_KEY}
+
   # Optional: enable RBAC by setting a root API key. See ./multi-tenancy.
-  # cyborgdb_service_root_key: ${CYBORGDB_SERVICE_ROOT_KEY}
+  # Deprecated name: cyborgdb_service_root_key.
+  # cyborgdb_root_api_key: ${CYBORGDB_ROOT_API_KEY}
 
   # Storage backend: disk | s3 (default: disk)
   cyborgdb_db_type: disk
@@ -236,14 +264,14 @@ variable set to the empty string counts as **unset**.
 <AccordionGroup>
     <Accordion title="Quick start (disk, default)">
         ```bash
-        export CYBORGDB_API_KEY="cyborg_your_api_key_here"
+        export CYBORGDB_LICENSE_KEY="cyborg_your_license_key_here"
         cyborgdb-service
         # Data goes to ~/.cyborgdb/data
         ```
     </Accordion>
     <Accordion title="S3 on AWS with instance role">
         ```bash
-        export CYBORGDB_API_KEY="cyborg_your_api_key_here"
+        export CYBORGDB_LICENSE_KEY="cyborg_your_license_key_here"
         export CYBORGDB_DB_TYPE=s3
         export CYBORGDB_S3_BUCKET=my-bucket
         export CYBORGDB_S3_REGION=us-east-1
@@ -253,7 +281,7 @@ variable set to the empty string counts as **unset**.
     </Accordion>
     <Accordion title="S3 on MinIO with explicit credentials">
         ```bash
-        export CYBORGDB_API_KEY="cyborg_your_api_key_here"
+        export CYBORGDB_LICENSE_KEY="cyborg_your_license_key_here"
         export CYBORGDB_DB_TYPE=s3
         export CYBORGDB_S3_BUCKET=my-bucket
         export CYBORGDB_S3_ENDPOINT=https://minio.internal:9000
@@ -264,7 +292,7 @@ variable set to the empty string counts as **unset**.
     </Accordion>
     <Accordion title="Production with HTTPS">
         ```bash
-        export CYBORGDB_API_KEY="cyborg_your_api_key_here"
+        export CYBORGDB_LICENSE_KEY="cyborg_your_license_key_here"
         export CYBORGDB_DB_TYPE=s3
         export CYBORGDB_S3_BUCKET=cyborgdb-prod
         export CYBORGDB_S3_REGION=us-east-1
@@ -282,7 +310,7 @@ Pass any of the variables above to `docker run` with `-e`:
 
 ```bash
 docker run -p 8000:8000 \
-  -e CYBORGDB_API_KEY="cyborg_your_api_key_here" \
+  -e CYBORGDB_LICENSE_KEY="cyborg_your_license_key_here" \
   -e CYBORGDB_DB_TYPE=s3 \
   -e CYBORGDB_S3_BUCKET=my-bucket \
   -e CYBORGDB_S3_REGION=us-east-1 \
@@ -298,9 +326,10 @@ docker run -p 8000:8000 --env-file .env cyborginc/cyborgdb-service:latest
 ## Troubleshooting
 
 <AccordionGroup>
-    <Accordion title="Missing API key">
-        Set `CYBORGDB_API_KEY`. Check for typos. Keys start with
-        `cyborg_`.
+    <Accordion title="Missing license key">
+        Set `CYBORGDB_LICENSE_KEY` (deprecated name: `CYBORGDB_API_KEY`).
+        Check for typos. Keys start with `cyborg_`. Unset is not an
+        error — the service runs in free tier.
     </Accordion>
     <Accordion title="`Invalid CYBORGDB_DB_TYPE`">
         CyborgDB accepts `disk` or `s3`. Set

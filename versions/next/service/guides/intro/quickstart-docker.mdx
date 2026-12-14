@@ -13,8 +13,8 @@ noindex: true
 The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on-prem, or containerized environments.
 
 <Steps>
-    <Step title="Get an API Key (Optional)">
-        The service runs without an API key — leave `CYBORGDB_API_KEY` unset and the core engine starts in free-tier mode, capped at 1,000,000 items per index. Set it to lift that cap. Get a key from the [CyborgDB Admin Dashboard](https://cyborgdb.co/new), or generate a temporary demo key with any of the SDKs:
+    <Step title="Get a License Key (Optional)">
+        The service runs without a license key — leave `CYBORGDB_LICENSE_KEY` unset and the core engine starts in free-tier mode, capped at 1,000,000 items per index. Set it to lift that cap. Get a key from the [CyborgDB Admin Dashboard](https://cyborgdb.co/new), or generate a temporary demo key with any of the SDKs:
 
         <CodeGroup>
         ```python Python
@@ -31,10 +31,10 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
         ```
         </CodeGroup>
 
-        Pass the key as `CYBORGDB_API_KEY` when starting the service. This is the core license key, not a service-authentication credential — it does not gate access to the REST API.
+        Pass the key as `CYBORGDB_LICENSE_KEY` when starting the service. This is the core license key, not a service-authentication credential — it does not gate access to the REST API. The deprecated name `CYBORGDB_API_KEY` still works, with a warning at startup.
 
         <Note>
-        Service authentication is separate and controlled by `CYBORGDB_SERVICE_ROOT_KEY`. Leave it unset (the default) and the service accepts all requests. Set it to require callers to send the root key — or a `cdbk_` user token minted under it — in the `X-API-Key` header. See [Managing Keys](../advanced/managing-keys).
+        Service authentication is separate and controlled by `CYBORGDB_ROOT_API_KEY` (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`). Leave it unset (the default) and the service accepts all requests. Set it to require callers to send the root key — or a `cdbk_` user token minted under it — in the `X-API-Key` header. See [Managing Keys](../advanced/managing-keys).
         </Note>
     </Step>
 
@@ -82,7 +82,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
                 ```
                 </CodeGroup>
 
-                <Note>Inside the container the disk path defaults to `/app/cyborgdb_data` — the `-v` mount above is what makes the data survive container recreation. Add `-e CYBORGDB_API_KEY=…` to lift the free-tier 1M-items-per-index cap.</Note>
+                <Note>Inside the container the disk path defaults to `/app/cyborgdb_data` — the `-v` mount above is what makes the data survive container recreation. Add `-e CYBORGDB_LICENSE_KEY=…` to lift the free-tier 1M-items-per-index cap.</Note>
             </Tab>
 
             <Tab title="S3 (AWS)">
@@ -158,9 +158,9 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
                     image: cyborginc/cyborgdb-service:latest
                     ports:
                       - "8000:8000"
-                    # No API key needed; add CYBORGDB_API_KEY to lift the free-tier cap:
+                    # No API key needed; add CYBORGDB_LICENSE_KEY to lift the free-tier cap:
                     # environment:
-                    #   - CYBORGDB_API_KEY=${CYBORGDB_API_KEY}
+                    #   - CYBORGDB_LICENSE_KEY=${CYBORGDB_LICENSE_KEY}
                     volumes:
                       - cyborgdb_data:/app/cyborgdb_data
                       - ./logs:/app/logs
@@ -185,7 +185,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
                     ports:
                       - "8000:8000"
                     environment:
-                      - CYBORGDB_API_KEY=${CYBORGDB_API_KEY}
+                      - CYBORGDB_LICENSE_KEY=${CYBORGDB_LICENSE_KEY}
                       - CYBORGDB_DB_TYPE=s3
                       - CYBORGDB_S3_BUCKET=${CYBORGDB_S3_BUCKET}
                       - CYBORGDB_S3_REGION=${CYBORGDB_S3_REGION:-us-east-1}
@@ -221,7 +221,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
                     ports:
                       - "8000:8000"
                     environment:
-                      - CYBORGDB_API_KEY=${CYBORGDB_API_KEY}
+                      - CYBORGDB_LICENSE_KEY=${CYBORGDB_LICENSE_KEY}
                       - CYBORGDB_DB_TYPE=s3
                       - CYBORGDB_S3_BUCKET=cyborgdb
                       - CYBORGDB_S3_ENDPOINT=http://minio:9000
@@ -305,7 +305,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
         </Warning>
 
         <Note>
-        `index_key` is a 32-byte per-index encryption key you generate and hold. It's separate from `CYBORGDB_API_KEY` (the core license key) and `CYBORGDB_SERVICE_ROOT_KEY` (service authentication).
+        `index_key` is a 32-byte per-index encryption key you generate and hold. It's separate from `CYBORGDB_LICENSE_KEY` (the core license key) and `CYBORGDB_ROOT_API_KEY` (service authentication).
         </Note>
     </Step>
 
@@ -316,8 +316,8 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
             <Tab title="Environment Variables">
                 | Variable | Description | Required | Example |
                 |----------|-------------|----------|---------|
-                | `CYBORGDB_API_KEY` | Core license key. Free tier (1M items/index) when unset | ❌ | `cyborg_abc123...` |
-                | `CYBORGDB_SERVICE_ROOT_KEY` | Service auth root (an operator-chosen secret). Auth disabled (all requests allowed) when unset | ❌ | `a-long-random-secret` |
+                | `CYBORGDB_LICENSE_KEY` | Core license key. Free tier (1M items/index) when unset. Deprecated name: `CYBORGDB_API_KEY` | ❌ | `cyborg_abc123...` |
+                | `CYBORGDB_ROOT_API_KEY` | Service auth root (an operator-chosen secret). Auth disabled (all requests allowed) when unset. Deprecated name: `CYBORGDB_SERVICE_ROOT_KEY` | ❌ | `a-long-random-secret` |
                 | `CYBORGDB_DB_TYPE` | Storage backend (`disk`, `s3`) | ❌ (defaults to `disk`) | `s3` |
                 | `CYBORGDB_DISK_PATH` | Data directory for `disk` storage | ❌ | `/var/lib/cyborgdb` |
                 | `CYBORGDB_S3_BUCKET` | Bucket name for `s3` storage | Required for S3 | `my-bucket` |
@@ -343,7 +343,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
                 **Docker Run Example:**
                 ```bash
                 docker run -it -p 8000:8000 \
-                  -e CYBORGDB_API_KEY=cyborg_your_api_key_here \
+                  -e CYBORGDB_LICENSE_KEY=cyborg_your_api_key_here \
                   -e CYBORGDB_DB_TYPE=s3 \
                   -e CYBORGDB_S3_BUCKET=cyborgdb-prod \
                   -e CYBORGDB_S3_REGION=us-east-1 \
@@ -361,7 +361,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
                     ports:
                       - "8000:8000"
                     environment:
-                      - CYBORGDB_API_KEY=cyborg_your_api_key_here
+                      - CYBORGDB_LICENSE_KEY=cyborg_your_api_key_here
                       - CYBORGDB_DB_TYPE=s3
                       - CYBORGDB_S3_BUCKET=cyborgdb-prod
                       - CYBORGDB_S3_REGION=us-east-1

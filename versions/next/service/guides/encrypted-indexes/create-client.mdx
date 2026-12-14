@@ -75,9 +75,9 @@ curl -X GET "http://localhost:8000/v1/health"
 
 ## API Key Authentication
 
-Request authentication is controlled by the service, not the client. When the service is started with `CYBORGDB_SERVICE_ROOT_KEY` set, every request must carry a credential in the `X-API-Key` header: either that root key or a per-user `cdbk_` token minted under it. When the service runs without `CYBORGDB_SERVICE_ROOT_KEY` (the default), authentication is disabled and the `api_key` argument can be omitted.
+Request authentication is controlled by the service, not the client. When the service is started with `CYBORGDB_ROOT_API_KEY` set (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`), every request must carry a credential in the `X-API-Key` header: either that root key or a per-user `cdbk_` token minted under it. When the service runs without `CYBORGDB_ROOT_API_KEY` (the default), authentication is disabled and the `api_key` argument can be omitted.
 
-Pass the credential as `api_key` at construction and the client attaches the `X-API-Key` header to every request automatically. Note this is distinct from the service's `CYBORGDB_API_KEY` license key, which is not an authentication credential. See [Managing Keys](../advanced/managing-keys) for how to mint user tokens.
+Pass the credential as `api_key` at construction and the client attaches the `X-API-Key` header to every request automatically. Note this is distinct from the service's `CYBORGDB_LICENSE_KEY` license key, which is not an authentication credential. See [Managing Keys](../advanced/managing-keys) for how to mint user tokens.
 
 ## Health Checking
 
@@ -147,7 +147,7 @@ func main() {
 curl -X GET "http://localhost:8000/v1/health"
 
 # Expected response:
-# {"status": "healthy", "api_version": "v1", "version": "0.18.0"}
+# {"status": "healthy", "api_version": "v1", "version": "0.19.0"}
 ```
 </CodeGroup>
 

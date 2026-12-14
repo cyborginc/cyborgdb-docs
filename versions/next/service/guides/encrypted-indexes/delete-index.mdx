@@ -109,13 +109,14 @@ if err != nil {
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/delete" \
+curl -X POST "http://localhost:8000/v1/collections/delete" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
+# Deprecated: POST /v1/indexes/delete with index_name / index_key still works
 ```
 </CodeGroup>
 
@@ -125,7 +126,7 @@ For more information on deleting an encrypted index, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/encrypted-index/delete-index" icon="rectangle-terminal">
-        REST API reference for `/v1/indexes/delete`
+        REST API reference for `/v1/collections/delete`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/encrypted-index/delete-index" icon="python">
         API reference for `delete_index()` in Python

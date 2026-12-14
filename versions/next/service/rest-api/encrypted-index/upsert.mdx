@@ -6,7 +6,11 @@ playground: "simple"
 noindex: true
 ---
 
-Add new vectors or update existing ones in the encrypted index.
+Add new vectors or update existing ones in an encrypted collection.
+
+<Note>
+**Renamed in this release.** `collection_name`, `encryption_key`, and `document` replace the deprecated `index_name`, `index_key`, and `contents`. The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
 
 ## Authentication
 
@@ -16,25 +20,25 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "items": [
     {
       "id": "item_1",
       "vector": [0.1, 0.2, 0.3, 0.4],
-      "contents": "Hello world!",
+      "document": "Hello world!",
       "metadata": {"category": "greeting", "language": "en"}
     },
     {
       "id": "item_2",
       "vector": [0.5, 0.6, 0.7, 0.8],
-      "contents": "Bonjour monde!",
+      "document": "Bonjour monde!",
       "metadata": {"category": "greeting", "language": "fr"}
     }
   ]
@@ -42,11 +46,11 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the target index
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the target collection
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="items" type="array[object]" required="true">
     List of items to upsert, each containing:
@@ -56,13 +60,13 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
         Unique identifier for the item
       </ParamField>
       <ParamField body="vector" type="array[number]" required="false">
-        Vector embedding (required if index does not use automatic embedding generation)
+        Vector embedding (required if the collection does not use automatic embedding generation)
       </ParamField>
-      <ParamField body="contents" type="string">
-        Text content associated with the vector
+      <ParamField body="document" type="string">
+        The item's text, stored and returned with it. On a collection created with an `embedding_model`, an item sent without a `vector` is embedded by the service from its `document`.
       </ParamField>
       <ParamField body="metadata" type="object">
-        Key-value pairs for additional metadata. String values in fields the index designates `full_text` are BM25-indexed on ingest — see [Full-text (BM25) ingestion](#full-text-bm25-ingestion).
+        Key-value pairs for additional metadata. String values in fields the collection designates `full_text` are BM25-indexed on ingest — see [Full-text (BM25) ingestion](#full-text-bm25-ingestion).
       </ParamField>
     </Expandable>
   </ParamField>
@@ -70,7 +74,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 ## Full-Text (BM25) Ingestion
 
-There is no separate ingestion call or parameter for BM25: text is indexed at upsert, from the metadata fields the index designated `full_text` at [creation](../client/create-index). Put the searchable text in those fields and it is analyzed and added to the encrypted BM25 index automatically, making the item retrievable via `text` on [`/v1/vectors/query`](./query) and [`/v1/vectors/query_metadata`](./query-metadata).
+There is no separate ingestion call or parameter for BM25: text is indexed at upsert, from the metadata fields the collection designated `full_text` at [creation](../client/create-index). Put the searchable text in those fields and it is analyzed and added to the encrypted BM25 index automatically, making the item retrievable via `text` on [`/v1/vectors/query`](./query) and [`/v1/vectors/query_metadata`](./query-metadata).
 
 ```json
 {
@@ -84,11 +88,26 @@ There is no separate ingestion call or parameter for BM25: text is indexed at up
 }
 ```
 
-Here `title` and `body` are BM25-searchable if the index marked them `full_text`; `category` (a regular `filterable` field) is exact-match indexed as usual.
+Here `title` and `body` are BM25-searchable if the collection marked them `full_text`; `category` (a regular `filterable` field) is exact-match indexed as usual.
 
 - A `full_text` field's value must be a JSON **string**. Items where the field is missing or non-string are skipped for that field — the upsert still succeeds, and the service logs one warning per field per batch.
-- `full_text` designations are fixed at index creation; text upserted into non-designated fields is stored as ordinary metadata and is not text-searchable.
+- `full_text` designations are fixed at collection creation; text upserted into non-designated fields is stored as ordinary metadata and is not text-searchable.
 - `full_text` fields are analyzed instead of exact-match indexed (`filterable: false`), so they cannot be used in `filters` on [`/v1/vectors/query_metadata`](./query-metadata) or on hybrid queries.
+
+## Idempotent Retries
+
+The endpoint honors an optional `Idempotency-Key` request header, for resending an upsert whose fate you cannot know — a dropped connection, a timed-out response — without writing the batch twice:
+
+```http
+Idempotency-Key: ingest-batch-2026-12-14-001
+```
+
+- The key is 1–128 characters of `A–Z a–z 0–9 . _ : -`; a malformed key is rejected.
+- Requests with the same key, caller, and operation share one execution or its recorded response. A replayed response carries the `Idempotency-Replayed: true` header.
+- Reusing a key with a **different** body is answered `422`, never the recorded response — a key collision surfaces as an error instead of silently dropping the new batch.
+- Recorded responses are kept for about 10 minutes, in process memory only: a retry landing on another service instance re-executes. Responses larger than 8 KiB are served normally but not replayed.
+
+The header is honored on `POST /v1/vectors/upsert` and [`POST /v1/vectors/upsert_binary`](./upsert-binary) and ignored on every other route.
 
 ## Response
 
@@ -106,7 +125,7 @@ Here `title` and `body` are BM25-searchable if the index marked them `full_text`
   "status": "success",
   "message": "Upserted 2 vectors",
   "training_triggered": true,
-  "training_message": "Index training has been triggered (vectors: 5000)"
+  "training_message": "Training has been triggered (vectors: 5000)"
 }
 ```
 
@@ -120,7 +139,7 @@ Here `title` and `body` are BM25-searchable if the index marked them `full_text`
 ```
 
 <Note>
-When the number of vectors in an index exceeds the automatic training threshold, the upsert response will include `training_triggered` and `training_message` fields. Training happens asynchronously in the background.
+When the number of vectors in a collection exceeds the automatic training threshold, the upsert response will include `training_triggered` and `training_message` fields. Training happens asynchronously in the background.
 
 In rare cases where the training check encounters an error but the upsert operation itself succeeds, a `warning` field will be included instead. The vectors are still successfully upserted in this scenario.
 </Note>
@@ -129,22 +148,22 @@ In rare cases where the training check encounters an error but the upsert operat
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Invalid values (e.g. vector dimension mismatch with the index)
+        Invalid values (e.g. vector dimension mismatch with the collection), a missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), or an `encryption_key` sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Request body failed validation (missing/mistyped fields)
+        Request body failed validation (missing/mistyped fields, a deprecated alias sent alongside its new name, or an `Idempotency-Key` reused with a different body)
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
     </Accordion>
     <Accordion title="503 Service Unavailable">
-        Embedding model unavailable (auto-embedding upserts on indexes with an `embedding_model`)
+        Embedding model unavailable (auto-embedding upserts on collections with an `embedding_model`), or the collection's KMS provider is unreachable — retry after the `Retry-After` interval
     </Accordion>
 </AccordionGroup>
 
@@ -156,13 +175,13 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
            "id": "item_1",
            "vector": [0.1, 0.2, 0.3, 0.4],
-           "contents": "Hello world!"
+           "document": "Hello world!"
          }
        ]
      }'
@@ -174,13 +193,13 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
            "id": "doc_1",
            "vector": [0.1, 0.2, 0.3, 0.4],
-           "contents": "Important document content",
+           "document": "Important document content",
            "metadata": {
              "category": "documentation",
              "author": "admin",
@@ -194,21 +213,40 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
 
 **Auto-Generated Embeddings:**
 ```bash
-# For indexes created with embedding_model
+# For collections created with embedding_model
 curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "semantic_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "semantic_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
            "id": "text_1",
-           "contents": "This text will be automatically embedded",
+           "document": "This text will be automatically embedded",
            "metadata": {"type": "auto_embedded"}
          }
        ]
      }'
+```
+
+**Safe Retry with an Idempotency Key:**
+```bash
+curl -X POST "http://localhost:8000/v1/vectors/upsert" \
+     -H "X-API-Key: cyborg_your_api_key_here" \
+     -H "Idempotency-Key: ingest-batch-2026-12-14-001" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
+       "items": [
+         {"id": "batch_1", "vector": [0.1, 0.2, 0.3]},
+         {"id": "batch_2", "vector": [0.4, 0.5, 0.6]}
+       ]
+     }'
+# Resending the identical request replays the recorded response
+# (marked with the Idempotency-Replayed: true header) instead of
+# writing the batch a second time.
 ```
 
 **Batch Upsert:**
@@ -217,8 +255,8 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {"id": "batch_1", "vector": [0.1, 0.2, 0.3]},
          {"id": "batch_2", "vector": [0.4, 0.5, 0.6]},
@@ -229,6 +267,6 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      }'
 ```
 
-<Note>When `embedding_model` is configured for the index, the `vector` parameter becomes optional. If provided, it will be used directly; if omitted, a vector will be auto-generated from the `contents` field.</Note>
+<Note>When `embedding_model` is configured for the collection, the `vector` parameter becomes optional. If provided, it will be used directly; if omitted, a vector will be auto-generated from the `document` field.</Note>
 
 <Tip>For large datasets, use batch upserts with multiple items in a single request to improve performance and reduce network overhead.</Tip>

@@ -6,7 +6,11 @@ playground: "simple"
 noindex: true
 ---
 
-Search for nearest neighbors in the encrypted index using binary-encoded query vectors for more efficient transfer of large batch queries.
+Search for nearest neighbors in the encrypted collection using binary-encoded query vectors for more efficient transfer of large batch queries.
+
+<Note>
+**Renamed in this release.** `collection_name` and `encryption_key` replace the deprecated `index_name` and `index_key`. The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
 
 ## Authentication
 
@@ -16,14 +20,14 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "batch": {
     "vectors_b64": "BASE64_ENCODED_FLOAT32_ARRAY",
     "dimension": 384
@@ -38,11 +42,11 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the target index
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the target collection
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="batch" type="object" required="true">
     Batch of query vectors in binary format:
@@ -72,10 +76,10 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     Metadata filters to apply to the search
   </ParamField>
   <ParamField body="include" type="array[string]">
-    Fields to include in response. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"contents"` or `"vector"` — is rejected with `422` before the query runs. Defaults to `[]` (only `id` is returned). To fetch stored vectors or contents, call `POST /v1/vectors/get` with the matching IDs afterwards.
+    Fields to include in response. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"document"` or `"vector"` — is rejected with `422` before the query runs. Defaults to `[]` (only `id` is returned). To fetch stored vectors or documents, call `POST /v1/vectors/get` with the matching IDs afterwards.
   </ParamField>
   <ParamField body="text" type="string">
-    Query text for a BM25 full-text leg. Setting it makes the query **hybrid**: the BM25 ranking is fused with the vector ranking by weighted RRF and each result carries `score` instead of `distance`. Requires an index with at least one `full_text` field.
+    Query text for a BM25 full-text leg. Setting it makes the query **hybrid**: the BM25 ranking is fused with the vector ranking by weighted RRF and each result carries `score` instead of `distance`. Requires a collection with at least one `full_text` field.
   </ParamField>
   <ParamField body="text_fields" type="array[string]">
     Which `full_text` fields the text leg searches. Omitted means all designated fields. Naming a non-`full_text` field returns 400.
@@ -124,16 +128,16 @@ The response format is the same as the standard [query endpoint](./query). When 
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Invalid values (e.g. vector dimension mismatch with the index), or a filter disallowed on a hybrid (`text`) query
+        Invalid values (e.g. vector dimension mismatch with the collection), a missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), an `encryption_key` sent for a KMS-backed collection, or a filter disallowed on a hybrid (`text`) query
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Request body failed validation (missing/mistyped fields, or an `include` value other than `"distance"` / `"metadata"` — the `detail` names the bad value and lists the accepted ones).
+        Request body failed validation (missing/mistyped fields, a deprecated alias sent alongside its new name, or an `include` value other than `"distance"` / `"metadata"` — the `detail` names the bad value and lists the accepted ones).
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -151,8 +155,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query_binary" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "batch": {
          "vectors_b64": "zczMPc3MTD6amZk+zczMPg==",
          "dimension": 4

@@ -1,40 +1,44 @@
 ---
-title: "Delete Index"
+title: "Delete Collection"
 mode: "wide"
-api: "POST /v1/indexes/delete"
+api: "POST /v1/collections/delete"
 playground: "simple"
 noindex: true
 ---
 
 <Warning>This action is irreversible. All items, vectors and metadata will be permanently lost.</Warning>
 
-Permanently delete an index and all its data.
+Permanently delete a collection and all its data.
+
+<Note>
+**Renamed in this release.** The path `/v1/collections/delete` and the fields `collection_name` / `encryption_key` replace the deprecated `/v1/indexes/delete`, `index_name`, and `index_key`. The old path and names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
 
 ## Authentication
 
-Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) keys are rejected with `403` — a per-user credential operates on data, not index lifecycle:
+Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) keys are rejected with `403` — a per-user credential operates on data, not collection lifecycle:
 
 ```http
 X-API-Key: cyborg_your_api_key_here
 ```
 
-When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes"
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes"
 }
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the index to delete
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the collection to delete
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
 </Expandable>
 
@@ -43,24 +47,27 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 ```json
 {
   "status": "success",
-  "message": "Index 'my_index' deleted successfully"
+  "message": "Collection 'my_collection' deleted successfully"
 }
 ```
 
 ## Exceptions
 
 <AccordionGroup>
+    <Accordion title="400 Bad Request">
+        Missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), or an `encryption_key` sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
+    </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="403 Forbidden">
         Authenticated with a per-user (`cdbk_`) key — this operation requires the admin (root) API key
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Invalid request parameters
+        Invalid request parameters (missing/mistyped fields, or a deprecated alias sent alongside its new name)
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -70,49 +77,49 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 ## Example Usage
 
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/delete" \
+curl -X POST "http://localhost:8000/v1/collections/delete" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 ```
 
 ## Confirmation Example
 
 ```bash
-# First, list indexes to confirm the target index exists
-curl -X GET "http://localhost:8000/v1/indexes/list" \
+# First, list collections to confirm the target collection exists
+curl -X GET "http://localhost:8000/v1/collections/list" \
      -H "X-API-Key: cyborg_your_api_key_here"
 
-# Then delete the specific index
-curl -X POST "http://localhost:8000/v1/indexes/delete" \
+# Then delete the specific collection
+curl -X POST "http://localhost:8000/v1/collections/delete" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "old_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "old_collection",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 
-# Verify deletion by listing indexes again
-curl -X GET "http://localhost:8000/v1/indexes/list" \
+# Verify deletion by listing collections again
+curl -X GET "http://localhost:8000/v1/collections/list" \
      -H "X-API-Key: cyborg_your_api_key_here"
 ```
 
 ## Data Removal
 
-When an index is deleted, the following data is permanently removed:
+When a collection is deleted, the following data is permanently removed:
 
 - **Index structure**: All index files and metadata
 - **Vector embeddings**: All stored vector data
-- **Item contents**: All associated content data
+- **Item documents**: All associated text content
 - **Metadata**: All key-value metadata pairs
 - **Training data**: Any cached training information
 
 ## Use Cases
 
-- **Cleanup**: Remove outdated or test indexes
+- **Cleanup**: Remove outdated or test collections
 - **Resource management**: Free up storage and memory
 - **Development lifecycle**: Clean up development environments
-- **Data governance**: Remove indexes containing deprecated data
+- **Data governance**: Remove collections containing deprecated data

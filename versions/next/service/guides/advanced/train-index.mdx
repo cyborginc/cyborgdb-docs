@@ -46,15 +46,17 @@ err = index.Train(context.Background(), cyborgdb.TrainParams{
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/train" \
+curl -X POST "http://localhost:8000/v1/collections/train" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_index",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 ```
 </CodeGroup>
+
+<Note>`POST /v1/indexes/train` and the `index_name` / `index_key` body fields are the deprecated v0.18 names; they still work, but don't mix an old name with its new one in the same request.</Note>
 
 <Note>Training requires at least 10,000 vectors **and** at least `2 * n_lists` vectors in the index (ingested via `upsert`). If the index has fewer, `train` does not return an error: the service logs a warning and the index stays untrained. Use `is_trained()` to check whether training took effect.</Note>
 
@@ -107,7 +109,7 @@ To change the first-training threshold, set `AUTO_TRAIN_MIN_VECTORS`. To turn of
 An untrained index serves queries, but every query scans every vector. The service watches for that: the first time it sees a query on an untrained index that holds at least `10,000` vectors (the minimum `train()` accepts), it logs one `INFO` line naming the index, the training endpoint, and the auto-train configuration, then stays quiet for that index:
 
 ```
-level=INFO msg="index is untrained, so queries scan every vector; train it for much faster queries (POST /v1/indexes/train)" index=my_index auto_train_min_vectors=65536
+level=INFO msg="index is untrained, so queries scan every vector; train it for much faster queries (POST /v1/collections/train)" index=my_index auto_train_min_vectors=65536
 ```
 
 With `AUTO_TRAIN_DISABLED=true`, the line ends `auto_train=disabled` instead. The service logs it once per index for its lifetime; deleting and recreating the index lets it log again. Nothing is logged while the index is already training or rebuilding — automatic training normally clears the nudge before you see it.
@@ -118,7 +120,7 @@ For more information on training an encrypted index, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/encrypted-index/train" icon="rectangle-terminal">
-        REST API reference for `/v1/indexes/train`
+        REST API reference for `/v1/collections/train`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/encrypted-index/train" icon="python">
         API reference for `train()` in Python

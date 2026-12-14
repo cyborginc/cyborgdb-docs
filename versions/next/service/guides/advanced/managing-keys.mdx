@@ -10,18 +10,20 @@ CyborgDB Service supports two completely different ways to provision and hold th
 
 | Mode | What you set on `create_index` | Who holds the plaintext key | Best for |
 |---|---|---|---|
-| **SDK-supplied** | `index_key` (32 bytes) | Your SDK / application | Development, evaluation, single-tenant deployments where you already have a secure key store |
+| **SDK-supplied** | `encryption_key` (32 bytes) | Your SDK / application | Development, evaluation, single-tenant deployments where you already have a secure key store |
 | **KMS-backed** | `kms_name` (registry slot) | The service's KMS (AWS KMS or Secrets Manager) | Production, multi-tenant, BYOK |
 
 This page covers the **SDK-supplied** path. For production, prefer the KMS-backed path — see [Per-Index KMS & BYOK](./kms-byok) for the end-to-end setup.
 
+<Note>**Renamed in this release.** The REST field is now `encryption_key`; `index_key` is its deprecated alias (still accepted, but not together with the new name). The current SDKs' parameter is still called `index_key` / `indexKey` / `IndexKey`.</Note>
+
 <Warning>
-**Do not commit, log, or check in `index_key` material**, and do not store it in plaintext on shared filesystems. Lost keys cannot be recovered — every index wrapped under a lost key becomes permanently unreadable.
+**Do not commit, log, or check in encryption-key material**, and do not store it in plaintext on shared filesystems. Lost keys cannot be recovered — every index wrapped under a lost key becomes permanently unreadable.
 </Warning>
 
 ## Generating a key for development
 
-For local development and evaluation, generate a 256-bit key locally and pass it as `index_key` (or the SDK's typed equivalent).
+For local development and evaluation, generate a 256-bit key locally and pass it as `encryption_key` (or the SDK's typed equivalent).
 
 <CodeGroup>
 ```bash OpenSSL icon="rectangle-terminal"
@@ -60,7 +62,7 @@ if err != nil {
 
 ## Using the key
 
-The same `index_key` you passed to `create_index` must be re-supplied on **every** subsequent request for that index — `load_index`, `upsert`, `query`, `get`, `delete`, `delete_index`. The service stores only a hash to verify the key on each request; it never persists the plaintext.
+The same `encryption_key` you passed to `create_index` must be re-supplied on **every** subsequent request for that index — `load_index`, `upsert`, `query`, `get`, `delete`, `delete_index`. The service stores only a hash to verify the key on each request; it never persists the plaintext.
 
 <CodeGroup>
 ```python Python SDK icon="python"
@@ -105,25 +107,25 @@ _ = loaded.Upsert(context.Background(), cyborgdb.VectorItems{
 ```
 
 ```bash cURL icon="rectangle-terminal"
-INDEX_KEY=$(openssl rand -hex 32)
+ENCRYPTION_KEY=$(openssl rand -hex 32)
 
 # Create
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d "{
-       \"index_name\": \"my_index\",
-       \"index_key\": \"$INDEX_KEY\",
+       \"collection_name\": \"my_index\",
+       \"encryption_key\": \"$ENCRYPTION_KEY\",
        \"dimension\": 384
      }"
 
 # Subsequent calls — same hex key
-curl -X POST "http://localhost:8000/v1/indexes/describe" \
+curl -X POST "http://localhost:8000/v1/collections/describe" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d "{
-       \"index_name\": \"my_index\",
-       \"index_key\": \"$INDEX_KEY\"
+       \"collection_name\": \"my_index\",
+       \"encryption_key\": \"$ENCRYPTION_KEY\"
      }"
 ```
 </CodeGroup>
@@ -140,7 +142,7 @@ For production:
 
 You cannot rotate an index *in place* from `provider: none` to a real KMS provider — the wrapping model changes. The migration path is:
 
-1. Create a new index with `kms_name` set instead of `index_key`.
+1. Create a new index with `kms_name` set instead of `encryption_key`.
 2. Replay your data (`upsert`) into the new index.
 3. Delete the old index.
 
@@ -149,5 +151,5 @@ This is intentional: the persisted envelope for `provider: none` records no wrap
 ## See also
 
 - [Per-Index KMS & BYOK](./kms-byok) — production setup with AWS KMS or Secrets Manager (preferred for production).
-- [Environment Variables](./env-vars) — `CYBORGDB_API_KEY` and other service-level configuration.
+- [Environment Variables](./env-vars) — `CYBORGDB_LICENSE_KEY` and other service-level configuration.
 - [Create an Encrypted Index](../encrypted-indexes/create-index) — full `create_index` reference, including `kms_name`.

@@ -1,12 +1,14 @@
 ---
 title: "Training Status"
 mode: "wide"
-api: "GET /v1/indexes/training-status"
+api: "GET /v1/collections/training-status"
 playground: "simple"
 noindex: true
 ---
 
-Get the current training status including indexes being trained and the first-train vector-count floor.
+Get the current training status: which collections are being trained or are queued for training.
+
+<Note>v0.19 renames *index* to *collection*: this endpoint is `GET /v1/collections/training-status`, and the response fields are `training_collections` / `queued_collections`. The deprecated path `GET /v1/indexes/training-status` still works but will be removed; the response carries the deprecated `training_indexes` / `queued_indexes` fields alongside the new names with the same values.</Note>
 
 ## Authentication
 
@@ -16,7 +18,7 @@ Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) k
 X-API-Key: cyborg_your_api_key_here
 ```
 
-When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request
 
@@ -26,47 +28,45 @@ This is a GET request with no request body. Authentication is required via the a
 
 ```json
 {
-  "training_indexes": ["my_index", "semantic_index"],
-  "retrain_threshold": 65536,
-  "currently_training": "my_index",
-  "queued_indexes": ["semantic_index"],
-  "worker_running": true,
-  "worker_pid": 0,
-  "global_training": {}
+  "training_collections": ["my_collection", "semantic_collection"],
+  "training_indexes": ["my_collection", "semantic_collection"],
+  "currently_training": "my_collection",
+  "queued_collections": ["semantic_collection"],
+  "queued_indexes": ["semantic_collection"],
+  "worker_running": true
 }
 ```
 
 <Expandable title="response fields">
+  <ResponseField name="training_collections" type="array[string]">
+    Collections currently being trained or queued for training
+  </ResponseField>
   <ResponseField name="training_indexes" type="array[string]">
-    List of index names currently being trained or queued for training
+    _(Deprecated)_ The same value as `training_collections`. Will be removed.
   </ResponseField>
-  <ResponseField name="retrain_threshold" type="integer">
-    Vector-count floor before the first automatic training: an untrained index is auto-trained once `num_vectors > retrain_threshold`. Reflects the service's `AUTO_TRAIN_MIN_VECTORS` setting (default 65536).
+  <ResponseField name="currently_training" type="string">
+    Name of the collection currently being trained, or `""` when nothing is training
   </ResponseField>
-  <ResponseField name="currently_training" type="string | null">
-    Name of the index currently being trained, or null if none
+  <ResponseField name="queued_collections" type="array[string]">
+    Collections queued for training (waiting their turn)
   </ResponseField>
   <ResponseField name="queued_indexes" type="array[string]">
-    List of indexes queued for training (waiting their turn)
+    _(Deprecated)_ The same value as `queued_collections`. Will be removed.
   </ResponseField>
   <ResponseField name="worker_running" type="boolean">
     Whether the training worker thread is active
   </ResponseField>
-  <ResponseField name="worker_pid" type="integer">
-    _(Deprecated)_ Always 0. Kept for SDK backward compatibility
-  </ResponseField>
-  <ResponseField name="global_training" type="object">
-    _(Deprecated)_ Always empty object. Kept for SDK backward compatibility
-  </ResponseField>
 </Expandable>
+
+<Note>v0.19 removes three vestigial fields: `retrain_threshold` (the first-train vector-count floor is deployment configuration — the service's `AUTO_TRAIN_MIN_VECTORS` setting, default 65536 — not API), `worker_pid` (training runs in a goroutine, so it was always `0`), and `global_training` (always `{}`).</Note>
 
 ## Training States
 
-Training state is inferred from the `currently_training` and `queued_indexes` fields:
+Training state is inferred from the `currently_training` and `queued_collections` fields:
 
-- If `currently_training` is non-null, that index is actively being trained
-- Indexes in `queued_indexes` are waiting their turn
-- An index not in either field has completed or has not been trained
+- If `currently_training` is non-empty, that collection is actively being trained
+- Collections in `queued_collections` are waiting their turn
+- A collection not in either field has completed or has not been trained
 
 ## Exceptions
 
@@ -86,59 +86,49 @@ Training state is inferred from the `currently_training` and `queued_indexes` fi
 
 **Get Training Status:**
 ```bash
-curl -X GET "http://localhost:8000/v1/indexes/training-status" \
+curl -X GET "http://localhost:8000/v1/collections/training-status" \
      -H "X-API-Key: cyborg_your_api_key_here"
 ```
 
 **Monitor Training Progress:**
 ```bash
-# Check if any indexes are being trained
-training_count=$(curl -s -X GET "http://localhost:8000/v1/indexes/training-status" \
+# Check if any collections are being trained
+training_count=$(curl -s -X GET "http://localhost:8000/v1/collections/training-status" \
      -H "X-API-Key: cyborg_your_api_key_here" | \
-     jq '.training_indexes | length')
+     jq '.training_collections | length')
 
 if [ "$training_count" -gt 0 ]; then
-    echo "$training_count indexes are currently being trained"
+    echo "$training_count collections are currently being trained"
 fi
 ```
 
 **Wait for Training Completion:**
 ```bash
-# Poll until specific index training is complete
-index_name="my_index"
+# Poll until a specific collection's training is complete
+collection_name="my_collection"
 
 while true; do
-    is_training=$(curl -s -X GET "http://localhost:8000/v1/indexes/training-status" \
+    is_training=$(curl -s -X GET "http://localhost:8000/v1/collections/training-status" \
          -H "X-API-Key: cyborg_your_api_key_here" | \
-         jq --arg idx "$index_name" '.training_indexes | contains([$idx])')
+         jq --arg c "$collection_name" '.training_collections | contains([$c])')
     
     if [ "$is_training" = "false" ]; then
-        echo "Training complete for $index_name"
+        echo "Training complete for $collection_name"
         break
     fi
     
-    echo "Still training $index_name..."
+    echo "Still training $collection_name..."
     sleep 5
 done
 ```
 
-**Check First-Train Floor:**
-```bash
-# Get the current first-train vector-count floor
-threshold=$(curl -s -X GET "http://localhost:8000/v1/indexes/training-status" \
-     -H "X-API-Key: cyborg_your_api_key_here" | \
-     jq '.retrain_threshold')
-
-echo "Untrained indexes will auto-train once they exceed ${threshold} vectors"
-```
-
 <Note>
 Training is automatically triggered when:
-1. An untrained index's vector count exceeds the first-train floor (`num_vectors > retrain_threshold`)
-2. A trained index grows enough that its optimal number of inverted lists exceeds the current `n_lists`
-3. Manual training is requested via the `/v1/indexes/train` endpoint
+1. An untrained collection's vector count exceeds the first-train floor (the service's `AUTO_TRAIN_MIN_VECTORS` setting, default 65536)
+2. A trained collection grows enough that its optimal number of inverted lists exceeds the current `n_lists`
+3. Manual training is requested via the `/v1/collections/train` endpoint
 
 Set `AUTO_TRAIN_DISABLED=true` on the service to turn off automatic training. See [Train an Encrypted Index](../../guides/advanced/train-index) for details.
 </Note>
 
-<Tip>Use this endpoint to avoid querying an index while it's being trained, as training can temporarily affect query performance.</Tip>
+<Tip>Use this endpoint to avoid querying a collection while it's being trained, as training can temporarily affect query performance.</Tip>

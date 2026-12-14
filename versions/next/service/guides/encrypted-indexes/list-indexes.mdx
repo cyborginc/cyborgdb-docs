@@ -88,11 +88,12 @@ fmt.Println(indexes)
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X GET "http://localhost:8000/v1/indexes/list" \
+curl -X GET "http://localhost:8000/v1/collections/list" \
      -H "X-API-Key: your-api-key"
 
-# Response:
+# Response (the deprecated "indexes" field carries the same value):
 # {
+#   "collections": ["index_one", "index_two", "index_three"],
 #   "indexes": ["index_one", "index_two", "index_three"]
 # }
 ```
@@ -100,13 +101,15 @@ curl -X GET "http://localhost:8000/v1/indexes/list" \
 
 This returns an array of index names that are available to your API key.
 
+<Note>v0.19 renames the REST endpoint to `GET /v1/collections/list`, which answers with `collections`. The deprecated `GET /v1/indexes/list` still works, and responses carry the deprecated `indexes` field with the same value.</Note>
+
 ## API Reference
 
 For more information on listing encrypted indexes, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/client/list-indexes" icon="rectangle-terminal">
-        REST API reference for `/v1/indexes/list`
+        REST API reference for `/v1/collections/list`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/client/list-indexes" icon="python">
         API reference for `list_indexes()` in Python

@@ -6,7 +6,11 @@ playground: "simple"
 noindex: true
 ---
 
-Retrieve specific vectors from the index by their IDs.
+Retrieve specific vectors from the collection by their IDs.
+
+<Note>
+**Renamed in this release.** `collection_name`, `encryption_key`, and `document` replace the deprecated `index_name`, `index_key`, and `contents` (including inside `include`). The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
 
 ## Authentication
 
@@ -16,37 +20,37 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "ids": ["item_1", "item_2", "item_3"],
-  "include": ["vector", "contents", "metadata"]
+  "include": ["vector", "document", "metadata"]
 }
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the target index
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the target collection
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="ids" type="array[string]" required="true">
     List of item IDs to retrieve
   </ParamField>
-  <ParamField body="include" type="array[string]" default={["vector", "contents", "metadata"]}>
-    Fields to include in response. The only accepted values are `"vector"`, `"contents"`, and `"metadata"`; any other value is rejected with `422` before the lookup runs.
+  <ParamField body="include" type="array[string]" default={["vector", "document", "metadata"]}>
+    Fields to include in response. The accepted values are `"vector"`, `"document"`, `"metadata"`, and the deprecated `"contents"`; any other value is rejected with `422` before the lookup runs.
     <Expandable title="include options">
       <ParamField body="vector" type="string">
-        Include the stored rerank vector. Returned at the index's configured `storage_precision` (`float32` by default; `float16` or a TurboQuant tier `tq12`/`tq8`/`tq6`/`tq4` if set at create time).
+        Include the stored rerank vector. Returned at the collection's configured `storage_precision` (`float32` by default; `float16` or a TurboQuant tier `tq12`/`tq8`/`tq6`/`tq4` if set at create time).
       </ParamField>
-      <ParamField body="contents" type="string">
-        Include text content associated with the vector
+      <ParamField body="document" type="string">
+        Include the item's text
       </ParamField>
       <ParamField body="metadata" type="string">
         Include item metadata key-value pairs
@@ -63,13 +67,13 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     {
       "id": "item_1",
       "vector": [0.1, 0.2, 0.3, 0.4],
-      "contents": "Hello world!",
+      "document": "Hello world!",
       "metadata": {"category": "greeting", "language": "en"}
     },
     {
       "id": "item_2",
       "vector": [0.5, 0.6, 0.7, 0.8],
-      "contents": "Bonjour monde!",
+      "document": "Bonjour monde!",
       "metadata": {"category": "greeting", "language": "fr"}
     }
   ]
@@ -78,17 +82,24 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 If an item ID doesn't exist, it will be omitted from the results.
 
+<Warning>
+**Migration note — how the text field is named in responses.** Each item's text comes back under the name `include` asked for: `include: ["document"]` returns `document`, the deprecated `include: ["contents"]` returns `contents`, and asking for both returns both. When `include` is **omitted**, the text is returned as `document` only. A v0.18 client that omits `include` and reads `contents` gets no text from this release — it must either name `include: ["contents"]` explicitly or move to `document`.
+</Warning>
+
 ## Exceptions
 
 <AccordionGroup>
+    <Accordion title="400 Bad Request">
+        Missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), or an `encryption_key` sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
+    </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Invalid request parameters (missing/mistyped fields, or an `include` value other than `"vector"` / `"contents"` / `"metadata"` — the `detail` names the bad value and lists the accepted ones).
+        Invalid request parameters (missing/mistyped fields, a deprecated alias sent alongside its new name, or an `include` value other than `"vector"` / `"document"` / `"metadata"` / `"contents"` — the `detail` names the bad value and lists the accepted ones).
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -103,22 +114,22 @@ curl -X POST "http://localhost:8000/v1/vectors/get" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item_1", "item_2", "item_3"]
      }'
 ```
 
-**Get Only Contents:**
+**Get Only the Text:**
 ```bash
 curl -X POST "http://localhost:8000/v1/vectors/get" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["doc_1", "doc_2", "doc_3"],
-       "include": ["contents"]
+       "include": ["document"]
      }'
 ```
 
@@ -128,8 +139,8 @@ curl -X POST "http://localhost:8000/v1/vectors/get" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": ["user_1", "user_2"],
        "include": ["metadata"]
      }'
@@ -141,31 +152,31 @@ curl -X POST "http://localhost:8000/v1/vectors/get" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "ids": [
          "batch_1", "batch_2", "batch_3", "batch_4", "batch_5",
          "batch_6", "batch_7", "batch_8", "batch_9", "batch_10"
        ],
-       "include": ["contents", "metadata"]
+       "include": ["document", "metadata"]
      }'
 ```
 
-**Example Response (Contents Only):**
+**Example Response (Document Only):**
 ```json
 {
   "results": [
     {
       "id": "doc_1",
-      "contents": "First document content here..."
+      "document": "First document content here..."
     },
     {
       "id": "doc_2",
-      "contents": "Second document content here..."
+      "document": "Second document content here..."
     },
     {
       "id": "doc_3",
-      "contents": "Third document content here..."
+      "document": "Third document content here..."
     }
   ]
 }
@@ -199,7 +210,7 @@ curl -X POST "http://localhost:8000/v1/vectors/get" \
 
 ## Use Cases
 
-- **Content retrieval**: Get original text content by ID
+- **Content retrieval**: Get an item's original text by ID
 - **Metadata lookup**: Retrieve item metadata for display
 - **Data validation**: Verify stored data integrity
 - **Bulk operations**: Retrieve multiple items efficiently

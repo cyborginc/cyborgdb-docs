@@ -6,7 +6,11 @@ playground: "simple"
 noindex: true
 ---
 
-Add new vectors or update existing ones in the encrypted index using a binary-encoded format for more efficient transfer of large batches.
+Add new vectors or update existing ones in the encrypted collection using a binary-encoded format for more efficient transfer of large batches.
+
+<Note>
+**Renamed in this release.** `collection_name`, `encryption_key`, and `document` replace the deprecated `index_name`, `index_key`, and `contents`. The old names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
 
 ## Authentication
 
@@ -16,14 +20,14 @@ Required - API key via `X-API-Key` header:
 X-API-Key: cyborg_your_api_key_here
 ```
 
-Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "batch": {
     "ids": ["item_1", "item_2"],
     "vectors_b64": "BASE64_ENCODED_FLOAT32_ARRAY",
@@ -32,17 +36,17 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
       {"category": "greeting", "language": "en"},
       {"category": "greeting", "language": "fr"}
     ],
-    "contents": ["Hello world!", "Bonjour monde!"]
+    "document": ["Hello world!", "Bonjour monde!"]
   }
 }
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the target index
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the target collection
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="batch" type="object" required="true">
     Batch of vectors in binary format:
@@ -58,10 +62,10 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
         Dimensionality of each vector
       </ParamField>
       <ParamField body="metadata" type="array[object]">
-        Optional list of metadata objects, one per vector. String values in fields the index designates `full_text` are BM25-indexed on ingest, same as the standard endpoint — see [Full-text (BM25) ingestion](./upsert#full-text-bm25-ingestion)
+        Optional list of metadata objects, one per vector. String values in fields the collection designates `full_text` are BM25-indexed on ingest, same as the standard endpoint — see [Full-text (BM25) ingestion](./upsert#full-text-bm25-ingestion)
       </ParamField>
-      <ParamField body="contents" type="array[string]">
-        Optional list of text content strings, one per vector
+      <ParamField body="document" type="array[string]">
+        Optional text for each vector, stored and returned with it: one entry per id, `null` for an item without
       </ParamField>
     </Expandable>
   </ParamField>
@@ -82,7 +86,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
   "status": "success",
   "message": "Upserted 2 vectors",
   "training_triggered": true,
-  "training_message": "Index training has been triggered (vectors: 5000)"
+  "training_message": "Training has been triggered (vectors: 5000)"
 }
 ```
 
@@ -99,20 +103,24 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 In rare cases where the training check encounters an error but the upsert operation itself succeeds, a `warning` field will be included instead. The vectors are still successfully upserted in this scenario.
 </Note>
 
+## Idempotent Retries
+
+Like the standard endpoint, `upsert_binary` honors an optional `Idempotency-Key` request header for safely resending a batch whose fate you cannot know — see [Idempotent retries](./upsert#idempotent-retries) for the full semantics (key format, response replay with `Idempotency-Replayed: true`, `422` on key reuse with a different body, ~10-minute in-process cache).
+
 ## Exceptions
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Invalid values (e.g. vector dimension mismatch with the index)
+        Invalid values (e.g. vector dimension mismatch with the collection), a missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), or an `encryption_key` sent for a KMS-backed collection
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Request body failed validation (missing/mistyped fields)
+        Request body failed validation (missing/mistyped fields, a deprecated alias sent alongside its new name, or an `Idempotency-Key` reused with a different body)
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error
@@ -130,8 +138,8 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert_binary" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "batch": {
          "ids": ["item_1", "item_2"],
          "vectors_b64": "zczMPc3MTD6amZk+zczMPgAAAD+amRk/MzMzP83MTD8=",

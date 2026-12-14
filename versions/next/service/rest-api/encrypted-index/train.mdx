@@ -1,29 +1,33 @@
 ---
-title: "Train Index"
+title: "Train Collection"
 mode: "wide"
-api: "POST /v1/indexes/train"
+api: "POST /v1/collections/train"
 playground: "simple"
 noindex: true
 ---
 
-Train an index for efficient querying. Required before optimal performance.
+Train a collection's index for efficient querying. Required before optimal performance.
+
+<Note>
+**Renamed in this release.** The path `/v1/collections/train` and the fields `collection_name` / `encryption_key` replace the deprecated `/v1/indexes/train`, `index_name`, and `index_key`. The old path and names still work but will be removed; a request that sends both the old and the new name for the same field is rejected with `422`.
+</Note>
 
 ## Authentication
 
-Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) keys are rejected with `403` — a per-user credential operates on data, not index lifecycle:
+Required - **admin (root) API key** via `X-API-Key` header. Per-user (`cdbk_`) keys are rejected with `403` — a per-user credential operates on data, not collection lifecycle:
 
 ```http
 X-API-Key: cyborg_your_api_key_here
 ```
 
-When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
+When RBAC is not enabled (`CYBORGDB_ROOT_API_KEY` unset), no header is required.
 
 ## Request Body
 
 ```json
 {
-  "index_name": "my_index",
-  "index_key": "64_character_hex_string_representing_32_bytes",
+  "collection_name": "my_collection",
+  "encryption_key": "64_character_hex_string_representing_32_bytes",
   "n_lists": null,
   "batch_size": 2048,
   "max_iters": 100,
@@ -33,11 +37,11 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 ```
 
 <Expandable title="parameters">
-  <ParamField body="index_name" type="string" required="true">
-    Name of the index to train
+  <ParamField body="collection_name" type="string" required="true">
+    Name of the collection to train
   </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
+  <ParamField body="encryption_key" type="string">
+    32-byte encryption key as a hex string. Required for collections created with an encryption key; omit for KMS-backed collections (the service resolves the key from the collection's stored key envelope).
   </ParamField>
   <ParamField body="n_lists" type="integer" default="null (auto)">
     Number of inverted lists to create. When `null` or omitted, automatically determines optimal value based on dataset size
@@ -57,7 +61,7 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 </Expandable>
 
 <Warning>
-Only `index_name`, `index_key`, and `n_lists` affect training. The remaining parameters — `batch_size`, `max_iters`, `tolerance`, and `max_memory` — are accepted and validated but **not applied**: the training job silently drops them and runs with built-in defaults. Sending them does not cause an error, but it has no effect. This will be fixed in an upcoming update.
+Only `collection_name`, `encryption_key`, and `n_lists` affect training. The remaining parameters — `batch_size`, `max_iters`, `tolerance`, and `max_memory` — are accepted and validated but **not applied**: the training job silently drops them and runs with built-in defaults. Sending them does not cause an error, but it has no effect. This will be fixed in an upcoming update.
 </Warning>
 
 ## Response
@@ -66,41 +70,36 @@ Only `index_name`, `index_key`, and `n_lists` affect training. The remaining par
 ```json
 {
   "status": "success",
-  "message": "Index 'my_index' trained successfully"
-}
-```
-
-**Training Failed:**
-```json
-{
-  "status": "error",
-  "message": "Training failed for 'my_index': internal error during training"
+  "message": "Collection 'my_collection' trained successfully"
 }
 ```
 
 <Note>
-This endpoint blocks until training completes. It will return `"success"` when training finishes normally, or `"error"` if the training job fails — both as HTTP `200`, never an HTTP error status. The `"error"` message is generic; the underlying cause is written to the service logs, not the response. HTTP error codes below only cover failures *before* the job runs (auth, unknown index, malformed request).
+This endpoint blocks until training completes, and `status` is always `"success"` in a `200` response. A training failure is now reported as an HTTP error status with the standard [`ErrorResponse`](../introduction#response-format) body — it is no longer returned as `"status": "error"` with HTTP `200`. The failure keeps its cause's own status: a wrong encryption key discovered during training is `401 wrong_key`, an engine fault is `500`.
 
-**Too few vectors is not reported as an error.** When the index holds fewer vectors than the training minimums (see [Training Requirements](#training-requirements)), the job skips training silently and still returns `"status": "success"` — the only trace is a warning in the service logs. Check your vector count before training.
+**Too few vectors is not reported as an error.** When the collection holds fewer vectors than the training minimums (see [Training Requirements](#training-requirements)), the job skips training silently and still returns `"status": "success"` — the only trace is a warning in the service logs. Check your vector count before training.
 </Note>
 
 ## Exceptions
 
 <AccordionGroup>
+    <Accordion title="400 Bad Request">
+        Missing `encryption_key` on a collection created with one (`kind: "invalid_argument"`), or an `encryption_key` sent for a KMS-backed collection — see [error model](../introduction#error-model-api-keys-encryption-keys-and-kms)
+    </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
+        Authentication failed (invalid API key) **or** wrong `encryption_key` (`kind: "wrong_key"`) — before the job is queued or during training
     </Accordion>
     <Accordion title="403 Forbidden">
         Authenticated with a per-user (`cdbk_`) key — this operation requires the admin (root) API key
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found
+        Collection not found
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
-        Request body failed validation (missing/mistyped fields)
+        Request body failed validation (missing/mistyped fields, or a deprecated alias sent alongside its new name)
     </Accordion>
     <Accordion title="500 Internal Server Error">
-        Internal server error
+        Internal server error, including a training job that fails inside the engine
     </Accordion>
 </AccordionGroup>
 
@@ -108,32 +107,32 @@ This endpoint blocks until training completes. It will return `"success"` when t
 
 **Basic Training:**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/train" \
+curl -X POST "http://localhost:8000/v1/collections/train" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 ```
 
 **Explicit `n_lists`:**
 ```bash
-curl -X POST "http://localhost:8000/v1/indexes/train" \
+curl -X POST "http://localhost:8000/v1/collections/train" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "my_index",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "my_collection",
+       "encryption_key": "your_64_character_hex_key_here",
        "n_lists": 128
      }'
 ```
 
-<Tip>There must be at least 10,000 vector embeddings in the index prior to training — and at least `2 × n_lists` if you set `n_lists` explicitly.</Tip>
+<Tip>There must be at least 10,000 vector embeddings in the collection prior to training — and at least `2 × n_lists` if you set `n_lists` explicitly.</Tip>
 
 ## Training Requirements
 
-- **Minimum vectors**: At least 10,000 vectors must be present in the index, and at least `2 × n_lists` when `n_lists` is set explicitly (the auto-computed `n_lists` always satisfies this). Below either floor the job **skips training silently** and still returns `200` with `"status": "success"` — the skip is only visible as a warning in the service logs
+- **Minimum vectors**: At least 10,000 vectors must be present in the collection, and at least `2 × n_lists` when `n_lists` is set explicitly (the auto-computed `n_lists` always satisfies this). Below either floor the job **skips training silently** and still returns `200` with `"status": "success"` — the skip is only visible as a warning in the service logs
 - **Memory**: Training may require significant memory depending on dataset size
 - **Time**: Training duration varies based on dataset size and convergence parameters
 

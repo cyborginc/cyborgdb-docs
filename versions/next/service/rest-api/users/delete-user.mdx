@@ -1,12 +1,14 @@
 ---
 title: "Delete User"
 mode: "wide"
-api: "DELETE /v1/indexes/{index_name}/users/{user_id}"
+api: "DELETE /v1/collections/{collection_name}/users/{user_id}"
 playground: "simple"
 noindex: true
 ---
 
-Revoke a user. Erases their wrapped DEK(s) for this index — even a captured `cdbk_…` token becomes useless on the next request. Cryptographic revocation, no propagation lag.
+Revoke a user. Erases their wrapped DEK(s) for this collection — even a captured `cdbk_…` token becomes useless on the next request. Cryptographic revocation, no propagation lag.
+
+<Note>v0.19 renames *index* to *collection*: this endpoint is `DELETE /v1/collections/{collection_name}/users/{user_id}`, and the key header is `X-Encryption-Key`. The deprecated path `DELETE /v1/indexes/{index_name}/users/{user_id}` and header `X-Index-Key` still work but will be removed (sending both key headers is rejected with 422).</Note>
 
 <Note>See [Multi-Tenancy & RBAC](../../guides/advanced/multi-tenancy) for the full operator playbook.</Note>
 
@@ -22,16 +24,16 @@ X-API-Key: cyborg_your_root_api_key_here
 
 | Parameter | Type | Description |
 |---|---|---|
-| `index_name` | `string` | Name of the index the user is scoped to. |
-| `user_id` | `string` | Hex-encoded `user_id` returned by `POST /v1/indexes/{index_name}/users` (also surfaced by `GET …/users`). |
+| `collection_name` | `string` | Name of the collection the user is scoped to. |
+| `user_id` | `string` | Hex-encoded `user_id` returned by `POST /v1/collections/{collection_name}/users` (also surfaced by `GET …/users`). |
 
 ## Headers
 
 | Header | Type | Description |
 |---|---|---|
-| `X-Index-Key` | `string` | _(Optional)_ 32-byte index KEK as a hex string. Required for SDK-supplied indexes (`provider: none`). Omit for KMS-backed indexes — the service resolves the key from the index's stored key envelope. |
+| `X-Encryption-Key` | `string` | _(Optional)_ 32-byte collection KEK as a hex string. Required for collections created with an encryption key (`provider: none`). Omit for KMS-backed collections — the service resolves the key from the collection's stored key envelope. Deprecated alias: `X-Index-Key`. |
 
-<Note>`GET`/`DELETE` on this resource have no request body, so the index key travels in the `X-Index-Key` header. The sibling `POST /v1/indexes/{index_name}/users` endpoint takes the same key as an `index_key` field in its JSON body.</Note>
+<Note>All three user-management operations take the encryption key in the `X-Encryption-Key` header. Every other operation takes `encryption_key` in its JSON body.</Note>
 
 ## Response
 
@@ -43,16 +45,19 @@ Revocation is idempotent: an unknown or already-revoked `user_id` also returns `
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        `user_id` is not valid hex.
+        `user_id` is not valid hex. Also: the `X-Encryption-Key` header missing for a collection created with an encryption key, or a key sent for a KMS-backed collection.
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid root API key).
+        Authentication failed (invalid root API key), or a wrong encryption key.
     </Accordion>
     <Accordion title="403 Forbidden">
         RBAC is not enabled, or the caller is not using the root key.
     </Accordion>
     <Accordion title="404 Not Found">
-        Index not found.
+        Collection not found.
+    </Accordion>
+    <Accordion title="422 Unprocessable Entity">
+        Both `X-Encryption-Key` and the deprecated `X-Index-Key` header sent in one request.
     </Accordion>
     <Accordion title="500 Internal Server Error">
         Internal server error.
@@ -62,7 +67,7 @@ Revocation is idempotent: an unknown or already-revoked `user_id` also returns `
 ## Example Usage
 
 ```bash
-curl -X DELETE "http://localhost:8000/v1/indexes/documents/users/a1b2c3d4e5f6" \
+curl -X DELETE "http://localhost:8000/v1/collections/documents/users/a1b2c3d4e5f6" \
      -H "X-API-Key: cyborg_your_root_api_key_here"
 ```
 
@@ -72,5 +77,5 @@ curl -X DELETE "http://localhost:8000/v1/indexes/documents/users/a1b2c3d4e5f6" \
 curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cdbk_revoked_key" \
      -H "Content-Type: application/json" \
-     -d '{ "index_name": "documents", "query_vectors": [0.1, 0.2, 0.3] }'
+     -d '{ "collection_name": "documents", "query_vectors": [0.1, 0.2, 0.3] }'
 ```

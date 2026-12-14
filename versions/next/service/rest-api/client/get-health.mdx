@@ -22,7 +22,8 @@ Not required
 {
   "status": "healthy",
   "api_version": "v1",
-  "version": "0.17.0"
+  "version": "0.19.0",
+  "kms": "ok"
 }
 ```
 
@@ -33,6 +34,11 @@ Not required
 | `status` | `string` | Health status of the service (always `"healthy"` if responding) |
 | `api_version` | `string` | Current API version |
 | `version` | `string` | Application version number |
+| `kms` | `string` | KMS reachability: `"ok"`, `"degraded"` (one or more KMS registry slots currently failing), or `"disabled"` (no KMS registry configured) |
+| `kms_degraded_slots` | `string` | Present only when `kms` is `"degraded"`: how many registry slots are failing |
+| `kms_last_failure` | `string` | Present once any KMS failure has occurred: RFC 3339 timestamp of the most recent one. Stays after recovery, so monitoring can tell a stale degraded mark on an idle deployment from a live outage |
+
+<Note>A KMS outage does not fail the health check: `/v1/health` stays `200` and reports KMS state in the `kms` field. Requests for KMS-backed collections whose key service is down fail with `503` and a `Retry-After` header — retry them, the key is fine.</Note>
 
 ## Example Usage
 
@@ -49,3 +55,4 @@ curl https://your-domain.com:8000/v1/health
 - **Load balancer checks**: Verify service availability
 - **Deployment validation**: Confirm successful service startup
 - **Network connectivity**: Test basic API accessibility
+- **KMS monitoring**: Alert on `kms: "degraded"` during a key-service outage

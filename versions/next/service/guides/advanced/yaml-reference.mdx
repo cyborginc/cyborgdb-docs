@@ -11,7 +11,9 @@ For prose explanations and end-to-end walkthroughs, see:
 
 - [Environment Variables](./env-vars) — the env-var equivalents of every key here.
 - [Per-Index KMS & BYOK](./kms-byok) — the `kms.registry` block, in depth.
-- [Multi-Tenancy & RBAC](./multi-tenancy) — the `cyborgdb_service_root_key` key and its operator implications.
+- [Multi-Tenancy & RBAC](./multi-tenancy) — the `cyborgdb_root_api_key` key and its operator implications.
+
+<Note>**Renamed in this release.** `cyborgdb_api_key` is now `cyborgdb_license_key` and `cyborgdb_service_root_key` is now `cyborgdb_root_api_key` (likewise their env-var forms). The deprecated names still work, with a warning at startup.</Note>
 
 ## Resolution and precedence
 
@@ -52,14 +54,16 @@ service:
   ssl_key_path:  /etc/cyborgdb/tls/key.pem         # string. Default: unset (HTTP).
 
   # ---- Keys ----
-  cyborgdb_api_key: ${CYBORGDB_API_KEY}            # string. Optional. Core license key — free tier
+  cyborgdb_license_key: ${CYBORGDB_LICENSE_KEY}    # string. Optional. Core license key — free tier
                                                    # (1M items/index) when unset. NOT an
-                                                   # authentication credential.
-  cyborgdb_service_root_key: ${CYBORGDB_SERVICE_ROOT_KEY}  # string. Optional. When set, enables
+                                                   # authentication credential. Deprecated name:
+                                                   # cyborgdb_api_key / CYBORGDB_API_KEY.
+  cyborgdb_root_api_key: ${CYBORGDB_ROOT_API_KEY}  # string. Optional. When set, enables
                                                    # authentication/RBAC: clients must send this
                                                    # root key or a cdbk_ user token as X-API-Key.
                                                    # When unset, no header is required.
-                                                   # See ./multi-tenancy.
+                                                   # Deprecated name: cyborgdb_service_root_key /
+                                                   # CYBORGDB_SERVICE_ROOT_KEY. See ./multi-tenancy.
 
   # ---- Storage backend ----
   cyborgdb_db_type: disk                           # disk | s3. Default: disk.
@@ -74,6 +78,9 @@ service:
   cyborgdb_s3_access_key: ${MINIO_ACCESS_KEY}      # string. Required with cyborgdb_s3_endpoint.
   cyborgdb_s3_secret_key: ${MINIO_SECRET_KEY}      # string. Required with cyborgdb_s3_endpoint.
   cyborgdb_s3_session_token: ${MINIO_SESSION_TOKEN} # string. Optional.
+  cyborgdb_s3_local_dir: /var/lib/cyborgdb/s3      # string. Optional. Default: ~/.cyborgdb/s3.
+                                                   # Local mirror of each store not cached in RAM
+                                                   # (cache_policy_*).
 
   # ---- Per-keystore RAM cache (applied to every newly created index) ----
   cache_policy_vectors:  false                     # bool. Default: false.
@@ -82,6 +89,15 @@ service:
 
   # ---- Performance ----
   cpu_threads: 0                                   # int. 0 = auto-detect. Default: 0.
+  training_cpu_threads: 2                          # int. Default: 2. Threads one training run
+                                                   # uses; 0 = all cores (max 1024). Raising it
+                                                   # shortens training and takes cores from
+                                                   # requests served meanwhile.
+  indexer_cpu_threads: 0                           # int. Default: half the available cores, at
+                                                   # least 1; 0 = all cores (max 1024). Shared CPU
+                                                   # budget for every index's background indexer
+                                                   # (applying/encoding recent writes). A ceiling,
+                                                   # not a reservation.
   gpu_operations: none                             # none | upsert | train | all | comma-list.
                                                    # Default: none. (Query GPU not yet supported.)
   auto_train_min_vectors: 65536                    # int. Default: 65536. An untrained index is
@@ -90,13 +106,24 @@ service:
   auto_train_disabled: false                       # bool. Default: false. Set to true to fully
                                                    # disable post-upsert auto-training and
                                                    # retraining (explicit train() /
-                                                   # POST /v1/indexes/train still work).
+                                                   # POST /v1/collections/train still work).
 
-  # ---- KMS cache ----
+  # ---- KMS cache and resilience ----
   index_kek_cache_ttl_seconds: 60                  # int. Default: 60. TTL for plaintext index KEKs
                                                    # in the service-side cache. Shorter = faster
                                                    # KMS revocation propagation; longer = fewer
                                                    # KMS calls.
+  kms_timeout_seconds: 10                          # int. Default: 10 (min 1). Longest one KMS call
+                                                   # may take, retries included, before the request
+                                                   # fails with 503 and a Retry-After.
+  kms_max_attempts: 2                              # int. Default: 2 (min 1). Attempts per KMS
+                                                   # call, the first included.
+  kms_max_concurrent_calls: 16                     # int. Default: 16 (min 1). KMS calls in flight
+                                                   # at once; one slot may hold at most half. One
+                                                   # past the limit fails at once with 503.
+  kms_unavailable_cooldown_seconds: 5              # int. Default: 5 (min 1). After a provider
+                                                   # fails to answer, how long its slot fails fast
+                                                   # before one call probes it again.
 
 # ---- Per-index KMS registry (optional; required only if any index uses kms_name) ----
 kms:
@@ -115,6 +142,15 @@ kms:
       role_arn:    ${ACME_BYOK_ROLE_ARN}           # string. Optional. Service calls sts:AssumeRole.
       external_id: ${ACME_BYOK_EXTERNAL_ID}        # string. Required if role_arn set.
       role_session_name: cyborgdb-acme             # string. Optional. Appears in customer's CloudTrail.
+
+      endpoint: https://vpce-....kms.us-east-1.vpce.amazonaws.com
+                                                   # string. Optional. Replaces the AWS endpoint
+                                                   # for this slot's key service (VPC interface
+                                                   # endpoint, LocalStack, …). Not part of the
+                                                   # persisted triple: changing it re-wraps
+                                                   # nothing. Use https — a plain-http endpoint
+                                                   # that is not on the same machine warns at
+                                                   # startup.
 ```
 
 ## Storage backend cheat sheet
@@ -143,7 +179,7 @@ Both providers accept `role_arn` + `external_id` for cross-account (BYOK) access
 
 ```yaml
 service:
-  cyborgdb_api_key: ${CYBORGDB_API_KEY}   # optional license key; free tier when unset
+  cyborgdb_license_key: ${CYBORGDB_LICENSE_KEY}   # optional license key; free tier when unset
 ```
 
 **Production — S3 on AWS with instance role, TLS, RBAC:**
@@ -151,8 +187,8 @@ service:
 ```yaml
 service:
   port: 8443
-  cyborgdb_api_key:      ${CYBORGDB_API_KEY}
-  cyborgdb_service_root_key: ${CYBORGDB_SERVICE_ROOT_KEY}
+  cyborgdb_license_key:  ${CYBORGDB_LICENSE_KEY}
+  cyborgdb_root_api_key: ${CYBORGDB_ROOT_API_KEY}
   ssl_cert_path: /etc/ssl/certs/cyborgdb.crt
   ssl_key_path:  /etc/ssl/private/cyborgdb.key
   cyborgdb_db_type:   s3
@@ -164,8 +200,8 @@ service:
 
 ```yaml
 service:
-  cyborgdb_api_key:      ${CYBORGDB_API_KEY}
-  cyborgdb_service_root_key: ${CYBORGDB_SERVICE_ROOT_KEY}
+  cyborgdb_license_key:  ${CYBORGDB_LICENSE_KEY}
+  cyborgdb_root_api_key: ${CYBORGDB_ROOT_API_KEY}
   cyborgdb_db_type:      s3
   cyborgdb_s3_bucket:    cyborgdb
   cyborgdb_s3_endpoint:  https://minio.internal:9000
@@ -199,4 +235,4 @@ kms:
 
 - [Environment Variables](./env-vars) — every key here has an env-var equivalent.
 - [Per-Index KMS & BYOK](./kms-byok) — operator + customer setup, rotation, troubleshooting.
-- [Multi-Tenancy & RBAC](./multi-tenancy) — the `cyborgdb_service_root_key` operator playbook.
+- [Multi-Tenancy & RBAC](./multi-tenancy) — the `cyborgdb_root_api_key` operator playbook.

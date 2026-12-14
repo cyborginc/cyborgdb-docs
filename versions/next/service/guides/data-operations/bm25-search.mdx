@@ -99,17 +99,19 @@ if err != nil {
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/create" \
+curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "dimension": 4,
        "text_fields": ["title", "body"]
      }'
 ```
 </CodeGroup>
+
+<Note>The REST examples on this page use the v0.19 names: `/v1/collections/…` paths with `collection_name` / `encryption_key`. The deprecated `/v1/indexes/…` paths and `index_name` / `index_key` fields still work — send either name, not both.</Note>
 
 The longhand — `metadata_schema={"title": {"full_text": true}}` — is equivalent, and is what you need when other fields want policy too (e.g. a `filterable` or `pattern` field alongside). The BM25 scoring constants can also be tuned at creation via `bm25_k1` (term-frequency saturation, default `1.2`) and `bm25_b` (length normalization, default `0.75`); both require at least one `full_text` field.
 
@@ -186,8 +188,8 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
            "id": "a1",
@@ -257,8 +259,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "text": "encrypted search",
        "top_k": 10
      }'
@@ -319,8 +321,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query_metadata" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "text": "encrypted search",
        "text_fields": ["title", "body"],
        "text_field_weights": [2.0, 1.0],
@@ -408,8 +410,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "text": "encrypted search",
        "top_k": 10,
@@ -498,8 +500,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here",
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "text": "encrypted search",
        "filters": {"author": "ann"},
@@ -575,12 +577,12 @@ fmt.Println(schema)
 ```
 
 ```bash cURL icon="rectangle-terminal"
-curl -X POST "http://localhost:8000/v1/indexes/describe" \
+curl -X POST "http://localhost:8000/v1/collections/describe" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "index_name": "articles",
-       "index_key": "your_64_character_hex_key_here"
+       "collection_name": "articles",
+       "encryption_key": "your_64_character_hex_key_here"
      }'
 # Response includes:
 # "metadata_schema": {"title": {"filterable": false, "pattern": false, "full_text": true}, ...},
