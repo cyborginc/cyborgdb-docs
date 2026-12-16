@@ -1,24 +1,26 @@
 ---
-title: "List Indexes"
+title: "List Collections"
 mode: "wide"
 noindex: true
 ---
 
-Returns the names of all indexes on the CyborgDB service.
+Returns the names of all collections on the CyborgDB service.
 
 ```python
-client.list_indexes()
+client.list_collections()
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `list_collections()`. The deprecated spelling `list_indexes()` still works but emits a `DeprecationWarning` and will be removed.</Note>
 
 ### Returns
 
-`List[str]`: index names. Empty when the service has no indexes.
+`List[str]`: collection names. Empty when the service has no collections.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="cyborgdb.AuthenticationError">
-        The client's `api_key` is missing or invalid (HTTP `401`), or is a per-user key: listing indexes requires the root key (HTTP `403`).
+        The client's `api_key` is missing or invalid (HTTP `401`), or is a per-user key: listing collections requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError">
         The service returns `5xx`.
@@ -37,7 +39,7 @@ from cyborgdb import Client
 
 client = Client(base_url='http://localhost:8000', api_key='your-api-key')
 
-indexes = client.list_indexes()
-print(indexes)
+collections = client.list_collections()
+print(collections)
 # Output: ['documents', 'embeddings', 'semantic-search']
 ```

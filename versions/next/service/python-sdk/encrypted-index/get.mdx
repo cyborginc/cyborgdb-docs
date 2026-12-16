@@ -4,18 +4,20 @@ mode: "wide"
 noindex: true
 ---
 
-Retrieves items from the index by ID, with the fields you choose.
+Retrieves items from the collection by ID, with the fields you choose.
 
 ```python
-index.get(ids, include=["vector", "contents", "metadata"])
+collection.get(ids, include=["vector", "document", "metadata"])
 ```
+
+<Note>v0.19 renames the item text field *contents* to *document*: the `include` value is `"document"` and the text comes back under `document`. The deprecated include value `"contents"` still works (with a `DeprecationWarning`), and each returned item repeats the text under the deprecated key `contents`, for code written before v0.19.</Note>
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `ids` | `List[str]` | - | IDs of the items to retrieve. |
-| `include` | `List[str]` | `["vector", "contents", "metadata"]` | _(Optional)_ Fields to return besides `id`. The only accepted values are `"vector"`, `"contents"`, and `"metadata"`; any other value is rejected with `422` before the lookup runs. |
+| `include` | `List[str]` | `["vector", "document", "metadata"]` | _(Optional)_ Fields to return besides `id`. The accepted values are `"vector"`, `"document"`, and `"metadata"` (plus the deprecated `"contents"`, which is sent as `"document"`); any other value is rejected with `ValidationError` before the lookup runs. |
 
 
 ### Returns
@@ -26,21 +28,22 @@ index.get(ids, include=["vector", "contents", "metadata"])
 {
     "id": str,             # Always returned
     "vector": List[float], # When "vector" is in include
-    "contents": str,       # When "contents" is in include; "" if the item has no contents
+    "document": str,       # When "document" is in include; "" if the item has no document
+    "contents": str,       # Deprecated copy of "document", returned alongside it
     "metadata": Dict,      # When "metadata" is in include
 }
 ```
 
-`contents` is always a `str`. Bytes upserted via [`upsert()`](./upsert) come back as the UTF-8 text they were sent as (bytes that aren't valid UTF-8 are rejected at upsert, so they never land here). Content upserted by older SDK versions that base64-encoded bytes comes back as that base64 text.
+`document` is always a `str`. Bytes upserted via [`upsert()`](./upsert) come back as the UTF-8 text they were sent as (bytes that aren't valid UTF-8 are rejected at upsert, so they never land here). Text upserted by older SDK versions that base64-encoded bytes comes back as that base64 text.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="cyborgdb.ValidationError">
-        The service rejects the request (HTTP `422`), for example an `include` value other than `"vector"`, `"contents"`, or `"metadata"` (the error names the bad value and lists the accepted ones).
+        An `include` value other than `"vector"`, `"document"`, `"contents"`, or `"metadata"` — the error names the bad value and lists the accepted ones. Raised before any request is sent; the service rejects other malformed requests with HTTP `422`.
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.
@@ -52,22 +55,22 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```python
-results = index.get(["doc1", "doc2", "missing-id"], include=["contents", "metadata"])
+results = collection.get(["doc1", "doc2", "missing-id"], include=["document", "metadata"])
 
 for item in results:
-    print(item["id"], repr(item["contents"]), item["metadata"])
+    print(item["id"], repr(item["document"]), item["metadata"])
 # Output:
 # doc1 'First document' {}
 # doc2 '' {'category': 'news'}
 ```
 
-#### Bytes contents
+#### Bytes documents
 
 ```python
-index.upsert([{"id": "doc3", "vector": [0.1, 0.2, 0.3, 0.4], "contents": "café".encode("utf-8")}])
+collection.upsert([{"id": "doc3", "vector": [0.1, 0.2, 0.3, 0.4], "document": "café".encode("utf-8")}])
 
-item = index.get(["doc3"], include=["contents"])[0]
-print(item["contents"])
+item = collection.get(["doc3"], include=["document"])[0]
+print(item["document"])
 # Output: café
 ```
 

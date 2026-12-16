@@ -3,21 +3,21 @@ title: "Getters"
 noindex: true
 ---
 
-`EncryptedIndex` exposes index settings as properties, plus two training-status methods. Every getter except `index_name` calls the service's describe or training-status endpoint.
+`Collection` exposes collection settings as properties, plus two training-status methods. Every getter except `collection_name` calls the service's describe or training-status endpoint.
 
-On HTTP errors, getters raise the same [`CyborgDBError`](./errors) subclasses as the other methods, for example `NotFoundError` if the index was deleted.
+On HTTP errors, getters raise the same [`CyborgDBError`](./errors) subclasses as the other methods, for example `NotFoundError` if the collection was deleted.
 
-## index_name
+## collection_name
 
 ```python
 @property
-index_name: str
+collection_name: str
 ```
 
-The index's name. Read locally, with no network call.
+The collection's name. Read locally, with no network call. (Deprecated alias: `index_name`, which emits a `DeprecationWarning`.)
 
 ```python
-print(index.index_name)
+print(collection.collection_name)
 # Output: my-vectors
 ```
 
@@ -30,10 +30,10 @@ print(index.index_name)
 dimension: int
 ```
 
-Vector dimensionality. Returns `0` if the index was created without a `dimension` and nothing has been upserted yet. Once non-zero, the value is cached and later reads don't call the service.
+Vector dimensionality. Returns `0` if the collection was created without a `dimension` and nothing has been upserted yet. Once non-zero, the value is cached and later reads don't call the service.
 
 ```python
-print(index.dimension)
+print(collection.dimension)
 # Output: 384
 ```
 
@@ -49,7 +49,7 @@ metric: str
 Distance metric: `"euclidean"`, `"squared_euclidean"`, or `"cosine"`. Cached after the first read.
 
 ```python
-print(index.metric)
+print(collection.metric)
 # Output: euclidean
 ```
 
@@ -62,10 +62,10 @@ print(index.metric)
 n_lists: int
 ```
 
-Number of IVF lists. `1` for an untrained index; the trained list count after [`train()`](./encrypted-index/train). Fetched from the service on every read.
+Number of IVF lists. `1` for an untrained collection; the trained list count after [`train()`](./encrypted-index/train). Fetched from the service on every read.
 
 ```python
-print(index.n_lists)
+print(collection.n_lists)
 # Output: 1
 ```
 
@@ -78,10 +78,10 @@ print(index.n_lists)
 metadata_schema: Dict[str, Dict[str, bool]]
 ```
 
-The per-field indexing policy set with `metadata_schema` or `text_fields` in [`create_index()`](./client/create-index#metadata-schema). Each entry has `filterable`, `pattern`, and `full_text`. `{}` when the index uses the default policy. Fetched on every read.
+The per-field indexing policy set with `metadata_schema` or `text_fields` in [`create_collection()`](./client/create-index#metadata-schema). Each entry has `filterable`, `pattern`, and `full_text`. `{}` when the collection uses the default policy. Fetched on every read.
 
 ```python
-print(index.metadata_schema)
+print(collection.metadata_schema)
 # Output: {'body': {'filterable': False, 'pattern': False, 'full_text': True}}
 ```
 
@@ -94,17 +94,32 @@ print(index.metadata_schema)
 bm25: Optional[Dict[str, Any]]
 ```
 
-The index's BM25 settings, or `None` when it has no full-text fields.
+The collection's BM25 settings, or `None` when it has no full-text fields.
 
 | Key | Type | Description |
 |-----|------|-------------|
 | `k1` | `float` | Term-frequency saturation. |
 | `b` | `float` | Length normalization. |
-| `analyzer_version` | `str` or `None` | Text analyzer the index was built with. |
+| `analyzer_version` | `str` or `None` | Text analyzer the collection was built with. |
 
 ```python
-print(index.bm25)
+print(collection.bm25)
 # Output: {'k1': 1.2, 'b': 0.75, 'analyzer_version': 'en/1;sw=2de831ef7be676b6;snowball-english-utf8-3.0.1'}
+```
+
+---
+
+## describe
+
+```python
+collection.describe() -> Dict[str, Any]
+```
+
+The collection's configuration and training state in one call: `collection_name`, `index_type` (e.g. `"disk_ivf"`), `dimension` (`0` until the first upsert on an auto-dimension collection), `metric`, `storage_precision`, `n_lists` (`1` until trained), `training_state` (`"untrained"`, `"training"`, or `"trained"`), `metadata_schema`, and `bm25` (the latter two as the properties above return them). `embedding_model` is present only when the collection has one. `index_name` repeats the name under its deprecated key, for code written before v0.19.
+
+```python
+print(collection.describe()["training_state"])
+# Output: untrained
 ```
 
 ---
@@ -112,14 +127,14 @@ print(index.bm25)
 ## is_trained
 
 ```python
-index.is_trained() -> bool
+collection.is_trained() -> bool
 ```
 
-`True` if the index has been trained. Raises a [`CyborgDBError`](./errors) subclass if the describe request fails, for example `NotFoundError` if the index was deleted.
+`True` if the collection has been trained. Raises a [`CyborgDBError`](./errors) subclass if the describe request fails, for example `NotFoundError` if the collection was deleted.
 
 ```python
-if not index.is_trained():
-    index.train()
+if not collection.is_trained():
+    collection.train()
 ```
 
 ---
@@ -127,15 +142,30 @@ if not index.is_trained():
 ## is_training
 
 ```python
-index.is_training() -> bool
+collection.is_training() -> bool
 ```
 
-`True` while the service is training this index or has it queued for training. Requires the root key: with a per-user key the service returns HTTP `403` and the SDK raises `cyborgdb.AuthenticationError`.
+`True` while the service is training this collection or has it queued for training. Requires the root key: with a per-user key the service returns HTTP `403` and the SDK raises `cyborgdb.AuthenticationError`.
 
 ```python
 import time
 
-while index.is_training():
+while collection.is_training():
     time.sleep(5)
-print(index.is_trained())
+print(collection.is_trained())
+```
+
+---
+
+## get_num_vectors
+
+```python
+collection.get_num_vectors() -> int
+```
+
+The number of items stored in the collection. Overwriting an existing ID doesn't change it.
+
+```python
+print(collection.get_num_vectors())
+# Output: 3
 ```

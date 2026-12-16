@@ -1,12 +1,14 @@
 ---
 title: "CyborgDB - Go SDK Reference"
 sidebarTitle: "Go SDK Introduction"
-description: "`v0.18.x`"
+description: "`v0.19.x`"
 mode: "wide"
 noindex: true
 ---
 
-The **CyborgDB** Go SDK is a client for the CyborgDB service. It creates encrypted indexes, upserts and retrieves vectors, runs vector, hybrid (BM25 + vector), and metadata-only queries, and manages per-index users. Every call that reaches the service takes a `context.Context`, and failures return [typed errors](./errors).
+The **CyborgDB** Go SDK is a client for the CyborgDB service. It creates encrypted collections, upserts and retrieves vectors, runs vector, hybrid (BM25 + vector), and metadata-only queries, and manages per-collection users. Every call that reaches the service takes a `context.Context`, and failures return [typed errors](./errors).
+
+<Note>v0.19 renames *index* to *collection* across the SDK: the handle type is `Collection`, the client methods are `CreateCollection` / `LoadCollection` / `ListCollections`, the create parameters are `CollectionName` / `EncryptionKey`, and an item's text is its `Document` (formerly `Contents`). Every pre-v0.19 spelling — `EncryptedIndex`, `CreateIndex`, `IndexName`, `IndexKey`, `Contents`, and the rest — still compiles and behaves as before, marked `Deprecated:` in godoc, and will be removed in a future release.</Note>
 
 The source code is on [GitHub](https://github.com/cyborginc/cyborgdb-go).
 

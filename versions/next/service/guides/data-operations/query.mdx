@@ -1,10 +1,10 @@
 ---
-title: "Query Encrypted Index"
+title: "Query Encrypted Collection"
 mode: "wide"
 noindex: true
 ---
 
-Once you've added items to an encrypted index, you can query the index to retrieve the items that match a given query. This is done via `query()`:
+Once you've added items to an encrypted collection, you can query the collection to retrieve the items that match a given query. This is done via `query()`:
 
 <CodeGroup>
 ```python Python SDK icon="python"
@@ -13,7 +13,7 @@ query_vector = [0.5, 0.9, 0.2, 0.7]
 top_k = 10
 
 # Perform query
-results = index.query(query_vectors=query_vector, top_k=top_k)
+results = collection.query(query_vectors=query_vector, top_k=top_k)
 
 print(results)
 # Example results (flat list for single query)
@@ -26,7 +26,7 @@ const queryVectors = [0.5, 0.9, 0.2, 0.7];
 const topK = 10;
 
 // Perform query
-const response = await index.query({ queryVectors, topK });
+const response = await collection.query({ queryVectors, topK });
 
 console.log(response.results);
 // Example results (flat list for single query)
@@ -42,7 +42,7 @@ const topK: number = 10;
 
 // Perform query
 const params = { queryVectors, topK };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 
 console.log(response.results);
 // Example results (flat list for single query)
@@ -59,7 +59,7 @@ params := cyborgdb.QueryParams{
 }
 
 // Perform query
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -74,7 +74,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "top_k": 10
@@ -82,7 +82,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
 ```
 </CodeGroup>
 
-<Note>The REST examples on this page use the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
+<Note>The examples on this page use the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
 
 ## Query Parameters
 
@@ -91,7 +91,7 @@ You can specify additional parameters for the query, such as:
 - `top_k`: the number of results to return. Default: `100`.
 - `n_probes`: the number of clusters to search for each query vector. Default: `None` (auto-determined by server).
 - `filters`: metadata filters to apply to the query (dictionary format). Default: `None`.
-- `include`: item fields to return (e.g., `["distance", "metadata"]`). Default: `[]` (only `id` is returned). Note: `id` is always included.
+- `include`: item fields to return (e.g., `["distance", "metadata"]`). Default: `[]` (only `id` is returned). Note: `id` is always included, and the only accepted values are `"distance"` and `"metadata"` — any other value is rejected by the SDK before the request is sent.
 - `greedy`: whether to use faster approximate search. Default: `None` (server default: `false`).
 
 <CodeGroup>
@@ -104,7 +104,7 @@ filters = {"age": {"$gt": 18}}
 include = ["distance", "metadata"]
 
 # Perform query
-results = index.query(
+results = collection.query(
     query_vectors=query_vector, 
     top_k=top_k, 
     n_probes=n_probes, 
@@ -126,7 +126,7 @@ const filters = {age: {$gt: 18}};
 const include = ["distance", "metadata"];
 
 // Perform query
-const response = await index.query({
+const response = await collection.query({
     queryVectors,
     topK,
     nProbes,
@@ -157,7 +157,7 @@ const params = {
     filters,
     include
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 
 console.log(response.results);
 // Example results (flat list for single query)
@@ -177,7 +177,7 @@ params := cyborgdb.QueryParams{
 }
 
 // Perform query
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -192,7 +192,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "top_k": 10,
@@ -216,7 +216,7 @@ query_vectors = [[0.5, 0.9, 0.2, 0.7], [0.1, 0.3, 0.8, 0.6]]
 top_k = 10
 
 # Perform batch query
-results = index.query(
+results = collection.query(
   query_vectors=query_vectors, 
   top_k=top_k
 )
@@ -232,7 +232,7 @@ const queryVectors = [[0.5, 0.9, 0.2, 0.7], [0.1, 0.3, 0.8, 0.6]];
 const topK = 10;
 
 // Perform batch query
-const response = await index.query({
+const response = await collection.query({
     queryVectors,
     topK
 });
@@ -254,7 +254,7 @@ const params = {
     queryVectors,
     topK
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 
 console.log(response.results);
 // Returns nested results: one list per query vector
@@ -273,7 +273,7 @@ params := cyborgdb.QueryParams{
 }
 
 // Perform batch query
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -288,7 +288,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [
          [0.5, 0.9, 0.2, 0.7],
@@ -315,75 +315,75 @@ For more details on metadata filters, see the [Metadata Filtering](./metadata-fi
 
 <Tip>To use automatic embedding generation, use the [Docker Service](../intro/quickstart-docker) or install with `pip install "cyborgdb-service[embeddings]"`</Tip>
 
-If you provided an `embedding_model` during index creation, you can automatically generate embeddings for queries by providing `query_contents` to the `query()` call:
+If you provided an `embedding_model` during collection creation, you can automatically generate embeddings for queries by providing `query_document` to the `query()` call:
 
-<Note>In the v0.19 REST API this field is named `query_document` (with `collection_name` / `encryption_key` for the request); the deprecated `query_contents`, `index_name`, and `index_key` are still accepted — send either name, not both. The SDKs continue to use `query_contents` for now.</Note>
+<Note>v0.19 renames this field from `query_contents` to `query_document`, in the REST API and the SDKs alike. The deprecated spelling is still accepted with a deprecation warning — pass either name, not both.</Note>
 
 <CodeGroup>
 ```python Python SDK icon="python"
-# ... index creation and embedding model setup
+# ... collection creation and embedding model setup
 embedding_model = "all-MiniLM-L6-v2"
-index = client.create_index("my_index", index_key=index_key, embedding_model=embedding_model)
+collection = client.create_collection("my_collection", encryption_key=encryption_key, embedding_model=embedding_model)
 
-# ... Add items to the encrypted index ...
+# ... Add items to the encrypted collection ...
 
 # Example semantic query
-query_contents = "What is the capital of France?"
+query_document = "What is the capital of France?"
 top_k = 10
 
 # Perform query
-results = index.query(query_contents=query_contents, top_k=top_k)
+results = collection.query(query_document=query_document, top_k=top_k)
 ```
 
 ```javascript JavaScript SDK icon="js"
-// ... index creation and embedding model setup
+// ... collection creation and embedding model setup
 const embeddingModel = "all-MiniLM-L6-v2";
-const index = await client.createIndex({ indexName: "my_index", indexKey, embeddingModel });
+const collection = await client.createCollection({ collectionName: "my_collection", encryptionKey, embeddingModel });
 
-// ... Add items to the encrypted index ...
+// ... Add items to the encrypted collection ...
 
 // Example semantic query
-const queryContents = "What is the capital of France?";
+const queryDocument = "What is the capital of France?";
 const topK = 10;
 
 // Perform query
-const results = await index.query({
-    queryContents,
+const results = await collection.query({
+    queryDocument,
     topK
 });
 ```
 
 ```typescript TypeScript SDK icon="code"
-import { QueryResponse, EncryptedIndex } from 'cyborgdb';
+import { QueryResponse, Collection } from 'cyborgdb';
 
-// ... index creation and embedding model setup
+// ... collection creation and embedding model setup
 const embeddingModel: string = "all-MiniLM-L6-v2";
-const index: EncryptedIndex = await client.createIndex({ indexName: "my_index", indexKey, embeddingModel });
+const collection: Collection = await client.createCollection({ collectionName: "my_collection", encryptionKey, embeddingModel });
 
-// ... Add items to the encrypted index ...
+// ... Add items to the encrypted collection ...
 
 // Example semantic query
-const queryContents: string = "What is the capital of France?";
+const queryDocument: string = "What is the capital of France?";
 const topK: number = 10;
 
 // Perform query
 const params = {
-    queryContents,
+    queryDocument,
     topK
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 ```
 
 ```go Go SDK icon="golang"
 // Example semantic query
-queryContents := "What is the capital of France?"
+queryDocument := "What is the capital of France?"
 params := cyborgdb.QueryParams{
-    QueryContents: &queryContents,
+    QueryDocument: &queryDocument,
     TopK:          int32(10),
 }
 
 // Perform query
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -392,12 +392,12 @@ fmt.Println(results)
 ```
 
 ```bash cURL icon="rectangle-terminal"
-# For indexes with embedding_model
+# For collections with embedding_model
 curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_document": "What is the capital of France?",
        "top_k": 10
@@ -409,12 +409,12 @@ This feature allows you to perform semantic search using natural language querie
 
 ## Hybrid Search (BM25 + Vector)
 
-If the index was created with at least one `full_text` metadata field, passing `text` alongside `query_vectors` turns the query into a **hybrid** query: BM25 full-text ranking is fused with the vector ranking, and each result carries a `score` (fused relevance, larger = better) instead of a `distance`:
+If the collection was created with at least one `full_text` metadata field, passing `text` alongside `query_vectors` turns the query into a **hybrid** query: BM25 full-text ranking is fused with the vector ranking, and each result carries a `score` (fused relevance, larger = better) instead of a `distance`:
 
 <CodeGroup>
 ```python Python SDK icon="python"
-# Requires an index created with text_fields=[...] (or full_text in metadata_schema)
-results = index.query(
+# Requires a collection created with text_fields=[...] (or full_text in metadata_schema)
+results = collection.query(
     query_vectors=query_vector,
     text="encrypted search",
     top_k=10,
@@ -424,10 +424,10 @@ results = index.query(
 ```
 
 ```javascript JavaScript SDK icon="js"
-// Requires an index created with textFields (or fullText in metadataSchema)
+// Requires a collection created with textFields (or fullText in metadataSchema)
 const queryVector = [0.5, 0.9, 0.2, 0.7];
 
-const response = await index.query({
+const response = await collection.query({
     queryVectors: queryVector,
     text: "encrypted search",
     topK: 10,
@@ -439,7 +439,7 @@ const response = await index.query({
 ```typescript TypeScript SDK icon="code"
 import { QueryResponse } from 'cyborgdb';
 
-// Requires an index created with textFields (or fullText in metadataSchema)
+// Requires a collection created with textFields (or fullText in metadataSchema)
 const queryVector: number[] = [0.5, 0.9, 0.2, 0.7];
 
 const params = {
@@ -448,12 +448,12 @@ const params = {
     topK: 10,
     alpha: 0.5,  // 0 = pure BM25, 1 = pure vector; default 0.5
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 // [{id: "a1", score: 0.0161}, ...]
 ```
 
 ```go Go SDK icon="golang"
-// Requires an index created with TextFields (or full_text in MetadataSchema)
+// Requires a collection created with TextFields (or full_text in MetadataSchema)
 params := cyborgdb.QueryParams{
     QueryVector: queryVector,
     Text:        cyborgdb.String("encrypted search"),
@@ -461,7 +461,7 @@ params := cyborgdb.QueryParams{
     Alpha:       cyborgdb.Float64(0.5), // 0 = pure BM25, 1 = pure vector
 }
 
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -473,7 +473,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "text": "encrypted search",
@@ -487,7 +487,7 @@ Adding `filters` on top composes a **three-way** query (vector + BM25 + metadata
 
 <CodeGroup>
 ```python Python SDK icon="python"
-results = index.query(
+results = collection.query(
     query_vectors=query_vector,
     text="encrypted search",
     filters={"author": "ann"},  # resolved first; constrains both legs
@@ -496,7 +496,7 @@ results = index.query(
 ```
 
 ```javascript JavaScript SDK icon="js"
-const response = await index.query({
+const response = await collection.query({
     queryVectors: queryVector,
     text: "encrypted search",
     filters: { author: "ann" },  // resolved first; constrains both legs
@@ -513,7 +513,7 @@ const params = {
     filters: { author: "ann" },  // resolved first; constrains both legs
     topK: 10,
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 ```
 
 ```go Go SDK icon="golang"
@@ -525,7 +525,7 @@ params := cyborgdb.QueryParams{
     TopK:    int32(10),
 }
 
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -536,7 +536,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "text": "encrypted search",
@@ -548,7 +548,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
 
 <Note>A query with `text` set accepts only filters the metadata index can resolve exactly — `$regex` on a non-`pattern` field, or any predicate on a `filterable: false` field, is rejected once `text` is present.</Note>
 
-For full-text search without a vector, field designation at index creation, tuning knobs (`alpha`, `rrf_k`, `window_mult`), and constraints, see the [Full-Text and Hybrid Search](./bm25-search) guide.
+For full-text search without a vector, field designation at collection creation, tuning knobs (`alpha`, `rrf_k`, `window_mult`), and constraints, see the [Full-Text and Hybrid Search](./bm25-search) guide.
 
 ## Retrieving Items Post-Query
 
@@ -556,13 +556,13 @@ In certain applications, such as RAG, it may be desirable to retrieve matching i
 
 ## Index Training for Optimal Performance
 
-Training improves query speed and accuracy. The CyborgDB service trains your index automatically once it holds enough vectors (more than 65,536 by default) and retrains it as it grows, so you usually don't need to train it yourself.
+Training improves query speed and accuracy. The CyborgDB service trains your collection's index automatically once the collection holds enough vectors (more than 65,536 by default) and retrains it as it grows, so you usually don't need to train it yourself.
 
-Until the index is trained, queries use exhaustive search, which is fine for small datasets. You can also train explicitly, for example to choose training parameters. For more details, see [Training an Encrypted Index](../advanced/train-index).
+Until the index is trained, queries use exhaustive search, which is fine for small datasets. You can also train explicitly, for example to choose training parameters. For more details, see [Training an Encrypted Collection](../advanced/train-index).
 
 ## API Reference
 
-For more information on querying encrypted indexes, refer to the API reference:
+For more information on querying encrypted collections, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/encrypted-index/query" icon="rectangle-terminal">

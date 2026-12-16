@@ -1,42 +1,44 @@
 ---
-title: "Load Index"
+title: "Load Collection"
 mode: "wide"
 noindex: true
 ---
 
-Loads an existing encrypted index and returns an `EncryptedIndex` bound to it.
+Loads an existing encrypted collection and returns a `Collection` bound to it.
 
 ```python
-client.load_index(
-    index_name,
-    index_key = None,
+client.load_collection(
+    collection_name,
+    encryption_key = None,
 )
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `load_collection()` and its parameters are `collection_name` / `encryption_key`. The deprecated spellings — `load_collection(index_key=...)` and `load_index(index_name=..., index_key=...)` — still work but emit a `DeprecationWarning` and will be removed. Passing both `encryption_key` and `index_key` at once raises `cyborgdb.ValidationError`.</Note>
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `index_name` | `str` | - | Name of an existing index. |
-| `index_key` | `bytes` | `None` | _(Optional)_ The 32-byte key the index was created with. Required for SDK-supplied-key indexes; omit it for KMS-backed indexes (created with `kms_name`). |
+| `collection_name` | `str` | - | Name of an existing collection. |
+| `encryption_key` | `bytes` | `None` | _(Optional)_ The 32-byte key the collection was created with. Required for SDK-supplied-key collections; omit it for KMS-backed collections (created with `kms_name`). (Deprecated alias: `index_key`.) |
 
-<Warning>For SDK-supplied-key indexes, `index_key` must be the exact key passed to `create_index()`. A KMS-backed index fails to load if its `kms_name` slot is missing from the service YAML or its provider is unreachable, with `cyborgdb.AuthenticationError` (HTTP `401`).</Warning>
+<Warning>For SDK-supplied-key collections, `encryption_key` must be the exact key passed to `create_collection()`. A KMS-backed collection fails to load if its `kms_name` slot is missing from the service YAML or its provider is unreachable, with `cyborgdb.AuthenticationError` (HTTP `401`).</Warning>
 
 ### Returns
 
-An `EncryptedIndex` bound to the loaded index.
+A `Collection` bound to the loaded collection.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="cyborgdb.ValidationError">
-        `index_key` is passed but is not 32 bytes. Raised before any request is sent.
+        `encryption_key` is passed but is not 32 bytes, or both `encryption_key` and its deprecated alias `index_key` are passed. Raised before any request is sent.
     </Accordion>
     <Accordion title="cyborgdb.NotFoundError">
-        No index named `index_name` exists, or `index_key` doesn't match (HTTP `404`, in most cases).
+        No collection named `collection_name` exists, or `encryption_key` doesn't match (HTTP `404`, in most cases).
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        `index_key` doesn't match an index that has vectors and is already in the service's cache, or the client's `api_key` is missing or invalid; or, for a KMS-backed index, its KMS slot is missing or the provider call fails (HTTP `401`).
+        `encryption_key` doesn't match a collection that has vectors and is already in the service's cache, or the client's `api_key` is missing or invalid; or, for a KMS-backed collection, its KMS slot is missing or the provider call fails (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError">
         The service returns `5xx`.
@@ -48,28 +50,28 @@ An `EncryptedIndex` bound to the loaded index.
 
 See [Errors](../errors) for the full hierarchy.
 
-<Note>A wrong key returns `cyborgdb.AuthenticationError` (HTTP `401`) when the index has vectors and the service already has it cached, and `cyborgdb.NotFoundError` (HTTP `404`) otherwise, for example on an empty index or right after the service restarts. Catch both when checking for a bad key.</Note>
+<Note>A wrong key returns `cyborgdb.AuthenticationError` (HTTP `401`) when the collection has vectors and the service already has it cached, and `cyborgdb.NotFoundError` (HTTP `404`) otherwise, for example on an empty collection or right after the service restarts. Catch both when checking for a bad key.</Note>
 
 ### Example Usage
 
-#### SDK-supplied-key index
+#### SDK-supplied-key collection
 
 ```python
 from cyborgdb import Client
 
 client = Client(base_url='http://localhost:8000', api_key='your-api-key')
 
-# The same 32 bytes that were passed to create_index(), e.g. stored as hex
-index_key = bytes.fromhex('your-64-character-hex-key')
+# The same 32 bytes that were passed to create_collection(), e.g. stored as hex
+encryption_key = bytes.fromhex('your-64-character-hex-key')
 
-index = client.load_index('my_index', index_key)
-print(index.index_name)
-# Output: my_index
+collection = client.load_collection('my_collection', encryption_key)
+print(collection.collection_name)
+# Output: my_collection
 ```
 
-#### KMS-backed index
+#### KMS-backed collection
 
 ```python
-# No key needed: the service unwraps it with the index's KMS provider.
-index = client.load_index('kms_index')
+# No key needed: the service unwraps it with the collection's KMS provider.
+collection = client.load_collection('kms_collection')
 ```

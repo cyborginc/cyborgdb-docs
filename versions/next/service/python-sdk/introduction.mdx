@@ -1,14 +1,24 @@
 ---
 title: "CyborgDB - Python SDK Reference"
 sidebarTitle: "Python SDK Introduction"
-description: "`v0.18.x`"
+description: "`v0.19.x`"
 mode: "wide"
 noindex: true
 ---
 
-The **CyborgDB** Python SDK is a client for the CyborgDB service. It creates encrypted indexes, upserts and retrieves vectors, runs vector, hybrid (BM25 + vector), and metadata-only queries, and manages per-index users. It includes a LangChain vector store, `cyborgdb.CyborgVectorStore`.
+The **CyborgDB** Python SDK is a client for the CyborgDB service. It creates encrypted collections, upserts and retrieves vectors, runs vector, hybrid (BM25 + vector), and metadata-only queries, and manages per-collection users. It includes a LangChain vector store, `cyborgdb.CyborgVectorStore`.
 
 The package is available on [PyPI](https://pypi.org/project/cyborgdb/) and the source code is available on [GitHub](https://github.com/cyborginc/cyborgdb-py).
+
+## Naming: collections (v0.19)
+
+v0.19 renames *index* to *collection* wherever it means the thing you create, fill, and query. (The ANN structure inside a collection is still an index — `index_type`, training.) In the SDK:
+
+- The handle class is `Collection` (deprecated name: `EncryptedIndex`); async code uses `AsyncCollection` (deprecated name: `AsyncEncryptedIndex`).
+- Client methods: `create_collection()`, `load_collection()`, `list_collections()` replace `create_index()`, `load_index()`, `list_indexes()`; `Collection.delete_collection()` replaces `delete_index()`.
+- Arguments and fields: `collection_name` replaces `index_name`, `encryption_key` replaces `index_key`, and the item text field `document` replaces `contents` (`query_document` replaces `query_contents`).
+
+Every deprecated spelling still works but emits a `DeprecationWarning` naming its replacement, and will be removed in a future release. Passing an old and a new argument name at once — even with equal values — raises `cyborgdb.ValidationError`.
 
 ## Installation
 
@@ -38,4 +48,4 @@ For detailed service setup instructions, see our quickstart guides for [Docker](
 
 ## Async usage
 
-For asyncio code paths, use `AsyncClient` and `AsyncEncryptedIndex` — same method surface as the sync `Client` / `EncryptedIndex`, awaited. See [Async usage](./async-usage).
+For asyncio code paths, use `AsyncClient` and `AsyncCollection` — same method surface as the sync `Client` / `Collection`, awaited. See [Async usage](./async-usage).

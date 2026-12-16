@@ -4,7 +4,9 @@ mode: "wide"
 noindex: true
 ---
 
-`Client` is the entry point of the CyborgDB Go SDK. It connects to a running CyborgDB service and creates, loads, and lists encrypted indexes. Operations on an index, such as upsert and query, are methods of the `*EncryptedIndex` it returns. Every method that calls the service takes a `context.Context` first.
+`Client` is the entry point of the CyborgDB Go SDK. It connects to a running CyborgDB service and creates, loads, and lists encrypted collections. Operations on a collection, such as upsert and query, are methods of the `*Collection` it returns. Every method that calls the service takes a `context.Context` first.
+
+<Note>v0.19 renames *index* to *collection*: the methods are [`CreateCollection`](./create-index), [`LoadCollection`](./load-index), and [`ListCollections`](./list-indexes), and the handle type is `*Collection`. The deprecated spellings — `CreateIndex`, `LoadIndex`, `ListIndexes`, `*EncryptedIndex` — still work but are marked deprecated and will be removed.</Note>
 
 ## Constructor
 
@@ -20,7 +22,7 @@ func NewClient(baseURL, apiKey string, verifySSL ...bool) (*Client, error)
 | `apiKey` | `string` | - | Service authentication credential, sent as the `X-API-Key` header. Pass `""` when the service runs without authentication. |
 | `verifySSL` | `...bool` | auto-detect | _(Optional)_ TLS certificate verification. Only the first value is used. See [TLS verification](#tls-verification). |
 
-<Note>`apiKey` is the service **authentication** credential: the root key or a per-user `cdbk_` token. It is required only when the service runs with `CYBORGDB_SERVICE_ROOT_KEY` set; against an unauthenticated service (the default), pass `""`. This is distinct from the service's `CYBORGDB_API_KEY` license key. See [Managing Keys](../../guides/advanced/managing-keys).</Note>
+<Note>`apiKey` is the service **authentication** credential: the root key or a per-user `cdbk_` token. It is required only when the service runs with `CYBORGDB_ROOT_API_KEY` set (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`); against an unauthenticated service (the default), pass `""`. This is distinct from the service's `CYBORGDB_LICENSE_KEY` license key (deprecated name: `CYBORGDB_API_KEY`). See [Managing Keys](../../guides/advanced/managing-keys).</Note>
 
 `NewClient` returns a `*ValidationError` wrapping `ErrInvalidURL` if `baseURL` has no `http`/`https` scheme or no host, e.g. `"localhost:8000"`.
 
@@ -74,9 +76,9 @@ Bound each call with a context deadline:
 ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 defer cancel()
 
-indexes, err := client.ListIndexes(ctx)
+collections, err := client.ListCollections(ctx)
 if err != nil {
     log.Fatal(err)
 }
-fmt.Println(indexes)
+fmt.Println(collections)
 ```

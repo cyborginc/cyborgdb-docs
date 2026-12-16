@@ -4,21 +4,23 @@ mode: "wide"
 noindex: true
 ---
 
-Retrieves items from the index by ID, with the fields you choose.
+Retrieves items from the collection by ID, with the fields you choose.
 
 ```typescript
 async get({
     ids: string[],
-    include?: string[],   // default: ['vector', 'contents', 'metadata']
+    include?: string[],   // default: ['vector', 'document', 'metadata']
 }): Promise<GetResultItem[]>
 ```
+
+<Note>v0.19 renames *contents* to *document*: the include value and result field are `'document'`. The deprecated `'contents'` include value still works (sent as `'document'`, with a one-time deprecation warning), and each returned item that has a `document` also carries the same value as `contents`, its deprecated name.</Note>
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `ids` | `string[]` | - | IDs of the items to retrieve. |
-| `include` | `string[]` | `['vector', 'contents', 'metadata']` | _(Optional)_ Fields to return besides `id`. Other values are ignored. |
+| `include` | `string[]` | `['vector', 'document', 'metadata']` | _(Optional)_ Fields to return besides `id`: any of `'vector'`, `'document'`, `'metadata'` (deprecated alias: `'contents'`). Any other value throws `CyborgDBValidationError` before the request is sent. |
 
 
 ### Returns
@@ -29,18 +31,22 @@ async get({
 {
     id: string,         // Always returned
     vector?: number[],  // When 'vector' is in include
-    contents?: string,  // When 'contents' is in include; '' if the item has no contents
+    document?: string,  // When 'document' is in include; '' if the item has no document
+    contents?: string,  // Deprecated: same value as document
     metadata?: object,  // When 'metadata' is in include
 }
 ```
 
-`contents` is always a `string`. Bytes upserted via [`upsert()`](./upsert) come back as the UTF-8 text they were sent as (bytes that aren't valid UTF-8 are rejected at upsert, so they never land here). Content upserted by older SDK versions that base64-encoded bytes comes back as that base64 text.
+`document` is always a `string`. Bytes upserted via [`upsert()`](./upsert) come back as the UTF-8 text they were sent as (bytes that aren't valid UTF-8 are rejected at upsert, so they never land here). Text upserted by older SDK versions that base64-encoded bytes comes back as that base64 text.
 
 ### Exceptions
 
 <AccordionGroup>
+    <Accordion title="CyborgDBValidationError">
+        `include` isn't an array, or contains a value other than `'vector'`, `'document'`, `'metadata'`, or the deprecated `'contents'`. Thrown before any request is sent.
+    </Accordion>
     <Accordion title="CyborgDBAuthenticationError">
-        The `indexKey` or `apiKey` is invalid (HTTP `401`).
+        The `encryptionKey` or `apiKey` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.
@@ -52,25 +58,25 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```typescript
-const results = await index.get({ ids: ['doc1', 'doc2', 'missing-id'], include: ['contents', 'metadata'] });
+const results = await collection.get({ ids: ['doc1', 'doc2', 'missing-id'], include: ['document', 'metadata'] });
 
 for (const item of results) {
-    console.log(item.id, JSON.stringify(item.contents), item.metadata);
+    console.log(item.id, JSON.stringify(item.document), item.metadata);
 }
 // Output:
 // doc1 "First document" {}
 // doc2 "" { category: 'news' }
 ```
 
-#### Bytes contents
+#### Bytes documents
 
 ```typescript
-await index.upsert({
-    items: [{ id: 'doc3', vector: [0.1, 0.2, 0.3, 0.4], contents: new TextEncoder().encode('café') }],
+await collection.upsert({
+    items: [{ id: 'doc3', vector: [0.1, 0.2, 0.3, 0.4], document: new TextEncoder().encode('café') }],
 });
 
-const [item] = await index.get({ ids: ['doc3'], include: ['contents'] });
-console.log(item.contents);
+const [item] = await collection.get({ ids: ['doc3'], include: ['document'] });
+console.log(item.document);
 // Output: café
 ```
 

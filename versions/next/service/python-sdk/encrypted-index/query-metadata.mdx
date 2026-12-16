@@ -4,10 +4,10 @@ mode: "wide"
 noindex: true
 ---
 
-Finds items by metadata alone, with no query vector. `query_metadata()` resolves the filter against the encrypted metadata index and returns the matching IDs. With `text`, it also ranks matches by BM25 relevance. It works on untrained indexes.
+Finds items by metadata alone, with no query vector. `query_metadata()` resolves the filter against the encrypted metadata index and returns the matching IDs. With `text`, it also ranks matches by BM25 relevance. It works on untrained collections.
 
 ```python
-index.query_metadata(
+collection.query_metadata(
     filters=None,
     top_k=None,
     order_by=None,
@@ -27,7 +27,7 @@ index.query_metadata(
 | `top_k` | `int` | `None` | _(Optional)_ Maximum results; `None` returns every match. Applied after `order_by`. |
 | `order_by` | `str` or `Dict[str, int]` | `None` | _(Optional)_ Sort by a metadata field: a field name (direction set by `ascending`), or a single-field dict such as `{"views": -1}` for descending. Can't be combined with `text`. |
 | `ascending` | `bool` | `True` | _(Optional)_ Sort direction when `order_by` is a field name. Ignored when `order_by` is a dict. |
-| `text` | `str` | `None` | _(Optional)_ Query text for BM25 full-text ranking. Requires an index with at least one full-text field. Results then carry a `score`, sorted by relevance, and `filters` act as a pre-filter. |
+| `text` | `str` | `None` | _(Optional)_ Query text for BM25 full-text ranking. Requires a collection with at least one full-text field. Results then carry a `score`, sorted by relevance, and `filters` act as a pre-filter. |
 | `text_fields` | `List[str]` | `None` (all full-text fields) | _(Optional)_ Full-text fields to search. |
 | `text_field_weights` | `List[float]` | `None` (`1.0` each) | _(Optional)_ Weight per searched field, in the same order as `text_fields`. |
 | `require_all_terms` | `bool` | `None` (service default: `False`) | _(Optional)_ Match only items containing every query term. |
@@ -39,7 +39,7 @@ index.query_metadata(
 
 ### Filter constraints
 
-[`query()`](./query) falls back to a post-filter over decrypted metadata when the index can't answer a filter, for pure vector queries. `query_metadata()` has no fallback, so every filter must be answerable from the index. The index's [`metadata_schema`](../client/create-index#metadata-schema) is therefore enforced here:
+[`query()`](./query) falls back to a post-filter over decrypted metadata when the metadata index can't answer a filter, for pure vector queries. `query_metadata()` has no fallback, so every filter must be answerable from the metadata index. The collection's [`metadata_schema`](../client/create-index#metadata-schema) is therefore enforced here:
 
 - `$regex` and `$contains` need a field created with `pattern: True`.
 - A field created with `filterable: False` can't be filtered on.
@@ -65,7 +65,7 @@ Any of these returns `cyborgdb.ValidationError` (HTTP `400`) with the reason. Ne
         `order_by` is a dict with more than one key, or is neither a `str` nor a dict (raised before any request is sent), or the service rejects the query (HTTP `400`): see [Filter constraints](#filter-constraints).
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.
@@ -79,7 +79,7 @@ See [Errors](../errors) for the full hierarchy.
 #### Filter only
 
 ```python
-results = index.query_metadata(filters={"label": "dog"})
+results = collection.query_metadata(filters={"label": "dog"})
 print(sorted(r["id"] for r in results))  # unordered without order_by
 # Output: ['101', '102']
 ```
@@ -87,7 +87,7 @@ print(sorted(r["id"] for r in results))  # unordered without order_by
 #### Operators and a result cap
 
 ```python
-results = index.query_metadata(
+results = collection.query_metadata(
     filters={"$and": [{"label": "cat"}, {"confidence": {"$gte": 0.9}}]},
     top_k=10,
 )
@@ -99,10 +99,10 @@ print(results)
 
 ```python
 # Ascending by "views"
-results = index.query_metadata(filters={"label": "dog"}, order_by="views")
+results = collection.query_metadata(filters={"label": "dog"}, order_by="views")
 
 # Descending by "views"; top_k applies after the sort
-results = index.query_metadata(
+results = collection.query_metadata(
     filters={"label": "dog"},
     order_by={"views": -1},
     top_k=5,
@@ -115,14 +115,14 @@ print([r["id"] for r in results])
 
 ```python
 # "title" must have been created with pattern=True
-results = index.query_metadata(filters={"title": {"$regex": "^intro"}})
+results = collection.query_metadata(filters={"title": {"$regex": "^intro"}})
 ```
 
 #### Full-text search
 
 ```python
-# The index needs a full-text field, e.g. create_index(..., text_fields=["body"])
-results = index.query_metadata(text="encrypted search", top_k=5)
+# The collection needs a full-text field, e.g. create_collection(..., text_fields=["body"])
+results = collection.query_metadata(text="encrypted search", top_k=5)
 
 for r in results:
     print(r["id"], round(r["score"], 4))

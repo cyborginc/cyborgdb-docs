@@ -4,7 +4,9 @@ mode: "wide"
 noindex: true
 ---
 
-`Client` is the entry point of the CyborgDB JS/TS SDK. It connects to a running CyborgDB service and creates, loads, and lists encrypted indexes. Operations on an index, such as upsert and query, are methods of the `EncryptedIndex` it returns.
+`Client` is the entry point of the CyborgDB JS/TS SDK. It connects to a running CyborgDB service and creates, loads, and lists encrypted collections. Operations on a collection, such as upsert and query, are methods of the `Collection` it returns.
+
+<Note>v0.19 renames *index* to *collection* across the SDK: the handle class is `Collection`, and the client methods are `createCollection()`, `loadCollection()`, and `listCollections()`. The deprecated spellings — `EncryptedIndex`, `createIndex()`, `loadIndex()`, `listIndexes()` — still work but log a one-time deprecation warning (a `DeprecationWarning` via `process.emitWarning` on Node, `console.warn` elsewhere) and will be removed.</Note>
 
 ## Constructor
 
@@ -24,7 +26,7 @@ new Client({
 | `apiKey` | `string` | `undefined` | _(Optional)_ Service authentication credential, sent as the `X-API-Key` header. Required only when the service has authentication enabled. |
 | `verifySsl` | `boolean` | `undefined` (auto-detect) | _(Optional)_ TLS certificate verification. See [TLS verification](#tls-verification). |
 
-<Note>`apiKey` is the service **authentication** credential: the root key or a per-user `cdbk_` token. It is required only when the service runs with `CYBORGDB_SERVICE_ROOT_KEY` set; against an unauthenticated service (the default), omit it. This is distinct from the service's `CYBORGDB_API_KEY` license key. See [Managing Keys](../../guides/advanced/managing-keys).</Note>
+<Note>`apiKey` is the service **authentication** credential: the root key or a per-user `cdbk_` token. It is required only when the service runs with `CYBORGDB_ROOT_API_KEY` set (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`); against an unauthenticated service (the default), omit it. This is distinct from the service's `CYBORGDB_LICENSE_KEY` license key. See [Managing Keys](../../guides/advanced/managing-keys).</Note>
 
 The constructor throws `CyborgDBValidationError` if `baseUrl` can't be parsed or doesn't use `http://` or `https://`.
 
@@ -58,7 +60,7 @@ Failed requests throw a subclass of `CyborgDBError` chosen by HTTP status, such 
 import { Client, CyborgDBAuthenticationError } from 'cyborgdb';
 
 try {
-    await new Client({ baseUrl: 'http://localhost:8000', apiKey: 'wrong-key' }).listIndexes();
+    await new Client({ baseUrl: 'http://localhost:8000', apiKey: 'wrong-key' }).listCollections();
 } catch (error) {
     console.log(error instanceof CyborgDBAuthenticationError);
 }

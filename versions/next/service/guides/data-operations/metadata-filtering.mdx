@@ -28,7 +28,7 @@ data = [
 ]
 
 # Upsert data with metadata
-index.upsert(data)
+collection.upsert(data)
 ```
 
 ```javascript JavaScript SDK icon="js"
@@ -39,7 +39,7 @@ const data = [
 ];
 
 // Upsert data with metadata
-await index.upsert({ items: data });
+await collection.upsert({ items: data });
 ```
 
 ```typescript TypeScript SDK icon="code"
@@ -52,7 +52,7 @@ const data: VectorItem[] = [
 ];
 
 // Upsert data with metadata
-await index.upsert({ items: data });
+await collection.upsert({ items: data });
 ```
 
 ```go Go SDK icon="golang"
@@ -78,7 +78,7 @@ items := cyborgdb.VectorItems{
 }
 
 // Upsert data with metadata
-err := index.Upsert(context.Background(), items)
+err := collection.Upsert(context.Background(), items)
 ```
 
 ```bash cURL icon="rectangle-terminal"
@@ -86,7 +86,7 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
@@ -104,7 +104,7 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
 ```
 </CodeGroup>
 
-This metadata will be encrypted and stored in the index.
+This metadata will be encrypted and stored in the collection.
 
 <Note>The REST examples on this page use the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
 
@@ -128,7 +128,7 @@ filters = {
 }
 
 # Perform query
-results = index.query(
+results = collection.query(
     query_vectors=query_vector, 
     top_k=top_k, 
     filters=filters
@@ -146,7 +146,7 @@ const filters = {
 };
 
 // Perform query
-const results = await index.query({
+const results = await collection.query({
     queryVectors,
     topK,
     filters
@@ -171,7 +171,7 @@ const params = {
     topK,
     filters
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 ```
 
 ```go Go SDK icon="golang"
@@ -185,7 +185,7 @@ filters := map[string]interface{}{
 }
 
 // Perform query
-results, err := index.Query(context.Background(), cyborgdb.QueryParams{
+results, err := collection.Query(context.Background(), cyborgdb.QueryParams{
     QueryVector: queryVector,
     TopK:        topK,
     Filters:     filters,
@@ -197,7 +197,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.5, 0.9, 0.2, 0.7],
        "top_k": 10,
@@ -210,7 +210,7 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
 
 ## Metadata Indexing
 
-By default, every metadata field is indexed using encrypted indexing, so filters on indexed fields are resolved from the index and are fast. You can opt individual fields out of indexing with `metadata_schema` at index creation (see [Metadata schema](../../python-sdk/client/create-index#metadata-schema)). Filters on non-indexed fields still work, but they are evaluated after decryption and are slower, as are `$regex` / `$contains` filters on fields not indexed for pattern matching.
+By default, every metadata field is indexed using encrypted indexing, so filters on indexed fields are resolved from the index and are fast. You can opt individual fields out of indexing with `metadata_schema` at collection creation (see [Metadata schema](../../python-sdk/client/create-index#metadata-schema)). Filters on non-indexed fields still work, but they are evaluated after decryption and are slower, as are `$regex` / `$contains` filters on fields not indexed for pattern matching.
 
 ## Metadata Query Operators
 

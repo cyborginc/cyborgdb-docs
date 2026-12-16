@@ -4,7 +4,7 @@ mode: "wide"
 noindex: true
 ---
 
-`Client` is the entry point of the CyborgDB Python SDK. It connects to a running CyborgDB service and creates, loads, and lists encrypted indexes.
+`Client` is the entry point of the CyborgDB Python SDK. It connects to a running CyborgDB service and creates, loads, and lists encrypted collections.
 
 ## Constructor
 
@@ -19,7 +19,7 @@ Client(base_url, api_key=None, verify_ssl=None)
 | `api_key` | `str` | `None` | _(Optional)_ Service authentication credential, sent as the `X-API-Key` header. Required only when the service has authentication enabled. |
 | `verify_ssl` | `bool` | `None` | _(Optional)_ TLS certificate verification. `None` auto-detects; see [TLS verification](#tls-verification). |
 
-<Note>`api_key` is the service **authentication** credential: the root key or a per-user `cdbk_` token. It is required only when the service runs with `CYBORGDB_SERVICE_ROOT_KEY` set; against an unauthenticated service (the default), omit it. This is distinct from the service's `CYBORGDB_API_KEY` license key. See [Managing Keys](../../guides/advanced/managing-keys).</Note>
+<Note>`api_key` is the service **authentication** credential: the root key or a per-user `cdbk_` token. It is required only when the service runs with `CYBORGDB_ROOT_API_KEY` set (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`); against an unauthenticated service (the default), omit it. This is distinct from the service's `CYBORGDB_LICENSE_KEY` license key. See [Managing Keys](../../guides/advanced/managing-keys).</Note>
 
 ### Example Usage
 
@@ -47,7 +47,7 @@ Failed requests raise a subclass of `cyborgdb.CyborgDBError` chosen by HTTP stat
 import cyborgdb
 
 try:
-    Client(base_url='http://localhost:8000', api_key='wrong-key').list_indexes()
+    Client(base_url='http://localhost:8000', api_key='wrong-key').list_collections()
 except cyborgdb.AuthenticationError as e:
     print(e.status_code)
 # Output: 401

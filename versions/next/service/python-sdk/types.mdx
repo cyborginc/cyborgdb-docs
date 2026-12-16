@@ -3,9 +3,9 @@ title: "Types"
 noindex: true
 ---
 
-## Index configuration
+## Collection configuration
 
-These keyword arguments to [`client.create_index()`](./client/create-index) configure the index. There is no `index_config` argument and no `IndexIVFFlat` / `IndexIVFPQ` / `IndexIVFSQ` types.
+These keyword arguments to [`client.create_collection()`](./client/create-index) configure the collection. There is no `index_config` argument and no `IndexIVFFlat` / `IndexIVFPQ` / `IndexIVFSQ` types.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -22,10 +22,10 @@ These keyword arguments to [`client.create_index()`](./client/create-index) conf
 
 | Parameter | Type | Notes |
 |-----------|------|-------|
-| `index_key` | `bytes` | 32-byte key for the SDK-supplied-key path. Pass it again on every `load_index()`. |
-| `kms_name` | `str` | Name of a `kms.registry` entry in the service YAML. The service generates and wraps the key; later calls omit `index_key`. |
+| `encryption_key` | `bytes` | 32-byte key for the SDK-supplied-key path. Pass it again on every `load_collection()`. (Deprecated alias: `index_key`.) |
+| `kms_name` | `str` | Name of a `kms.registry` entry in the service YAML. The service generates and wraps the key; later calls omit `encryption_key`. |
 
-Pass exactly one of the two to `create_index()`; passing both returns `ValidationError`.
+Pass exactly one of the two to `create_collection()`; passing both returns `ValidationError`.
 
 ## Vector item
 
@@ -35,7 +35,7 @@ The dict shape [`upsert()`](./encrypted-index/upsert) accepts:
 vector_item = {
     "id": "unique_identifier",        # Required: str
     "vector": [0.1, 0.2, 0.3, 0.4],   # Optional: List[float]
-    "contents": "text content",       # Optional: str or bytes
+    "document": "text content",       # Optional: str or bytes. (Deprecated key: "contents".)
     "metadata": {                     # Optional: Dict[str, Any]
         "category": "research",
         "author": "Dr. Smith",
@@ -83,11 +83,11 @@ The item type [`query_metadata()`](./encrypted-index/query-metadata) returns, im
 | Field | `get()` | `query()` / `query_binary()` |
 |-------|---------|------------------------------|
 | `vector` | Yes (default) | Not returned |
-| `contents` | Yes (default) | Not returned |
+| `document` | Yes (default; deprecated name `contents` accepted, and items carry both keys) | Not returned |
 | `metadata` | Yes (default) | Yes |
 | `distance` | - | Yes |
 
-`get()` defaults to `["vector", "contents", "metadata"]`; `query()` defaults to `[]`, which returns only `id`.
+`get()` defaults to `["vector", "document", "metadata"]`; `query()` defaults to `[]`, which returns only `id`.
 
 ## Metadata filtering
 
@@ -111,7 +111,7 @@ The item type [`query_metadata()`](./encrypted-index/query-metadata) returns, im
 | `$nor` | No sub-filter matches | `{"$nor": [{"status": "draft"}, {"status": "deleted"}]}` |
 | `$not` | The sub-filter doesn't match. Takes one filter object, at the top level. | `{"$not": {"price": {"$gt": 100}}}` |
 
-`$gt`, `$gte`, `$lt`, and `$lte` require a number; any other value returns `ValidationError`. `$not` can't be nested inside a field (`{"price": {"$not": ...}}` returns `ValidationError`); wrap the whole condition instead. `$regex` and `$contains` resolve from the index only on fields created with `pattern: True`: `query()` falls back to a slower post-filter otherwise, and `query_metadata()` rejects the filter.
+`$gt`, `$gte`, `$lt`, and `$lte` require a number; any other value returns `ValidationError`. `$not` can't be nested inside a field (`{"price": {"$not": ...}}` returns `ValidationError`); wrap the whole condition instead. `$regex` and `$contains` resolve from the metadata index only on fields created with `pattern: True`: `query()` falls back to a slower post-filter otherwise, and `query_metadata()` rejects the filter.
 
 ### Examples
 
@@ -142,13 +142,13 @@ from datetime import datetime, timezone
 published = datetime(2026, 1, 15, tzinfo=timezone.utc)
 published_ms = int(published.timestamp() * 1000)
 
-index.upsert([
+collection.upsert([
     {"id": "doc1", "vector": [0.1, 0.2, 0.3, 0.4], "metadata": {"published_ms": published_ms}},
 ])
 
 # Everything published on or after 2026-01-01
 start_ms = int(datetime(2026, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
-results = index.query_metadata(filters={"published_ms": {"$gte": start_ms}})
+results = collection.query_metadata(filters={"published_ms": {"$gte": start_ms}})
 print(results)
 # Output: [{'id': 'doc1'}]
 ```
@@ -156,7 +156,7 @@ print(results)
 Values come back as integers. Convert one back to a `datetime` with:
 
 ```python
-item = index.get(["doc1"], include=["metadata"])[0]
+item = collection.get(["doc1"], include=["metadata"])[0]
 published = datetime.fromtimestamp(item["metadata"]["published_ms"] / 1000, tz=timezone.utc)
 print(published)
 # Output: 2026-01-15 00:00:00+00:00

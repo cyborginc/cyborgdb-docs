@@ -1,15 +1,15 @@
 ---
-title: "Create Index"
+title: "Create Collection"
 mode: "wide"
 noindex: true
 ---
 
-Creates a new encrypted index on the service and returns an `EncryptedIndex` bound to it.
+Creates a new encrypted collection on the service and returns a `Collection` bound to it.
 
 ```python
-client.create_index(
-    index_name,
-    index_key = None,
+client.create_collection(
+    collection_name,
+    encryption_key = None,
     kms_name = None,
     dimension = None,
     embedding_model = None,
@@ -22,19 +22,21 @@ client.create_index(
 )
 ```
 
+<Note>v0.19 renames *index* to *collection*: this method is `create_collection()` and its parameters are `collection_name` / `encryption_key`. The deprecated spellings — `create_index(index_name=..., index_key=...)`, and `index_key=` on `create_collection()` itself — still work but emit a `DeprecationWarning` and will be removed. Passing both `encryption_key` and `index_key` at once raises `cyborgdb.ValidationError`.</Note>
+
 <Note>There is one index type, configured with flat keyword arguments. The earlier `IndexIVFFlat`, `IndexIVFPQ`, and `IndexIVFSQ` types and the `index_config` argument no longer exist.</Note>
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `index_name` | `str` | - | Unique name for the index. |
-| `index_key` | `bytes` | `None` | _(Optional)_ 32-byte encryption key (SDK-supplied KEK). Pass either `index_key` or `kms_name`, never both. |
+| `collection_name` | `str` | - | Unique name for the collection. |
+| `encryption_key` | `bytes` | `None` | _(Optional)_ 32-byte encryption key (SDK-supplied KEK). Pass either `encryption_key` or `kms_name`, never both. (Deprecated alias: `index_key`.) |
 | `kms_name` | `str` | `None` | _(Optional)_ Name of a `kms.registry` entry in the service YAML. The service generates the KEK and wraps it with that provider; the SDK never sees the plaintext key. |
 | `dimension` | `int` | `None` | _(Optional)_ Vector dimensionality. When omitted, the service detects it from the first upsert. |
 | `embedding_model` | `str` | `None` | _(Optional)_ Name of one of the service's built-in embedding models (listed by `GET /v1/embedding-models`), used for automatic embedding generation. When set, `dimension` is taken from the model. |
 | `metric` | `str` | `None` (service default: `"euclidean"`) | _(Optional)_ `"euclidean"`, `"squared_euclidean"`, or `"cosine"`. |
-| `storage_precision` | `str` | `None` (service default: `"float32"`) | _(Optional)_ Storage format for the index's stored vector embeddings. See [Storage precision](#storage-precision). |
+| `storage_precision` | `str` | `None` (service default: `"float32"`) | _(Optional)_ Storage format for the collection's stored vector embeddings. See [Storage precision](#storage-precision). |
 | `metadata_schema` | `Dict[str, Dict[str, bool]]` | `None` | _(Optional)_ Per-field metadata indexing policy. Fixed at creation and cannot be changed later. See [Metadata schema](#metadata-schema). |
 | `text_fields` | `List[str]` | `None` | _(Optional)_ Metadata fields to index for BM25 full-text search. Shorthand for `{"full_text": True}` in `metadata_schema`. Enables `text=` on [`query()`](../encrypted-index/query) and [`query_metadata()`](../encrypted-index/query-metadata). |
 | `bm25_k1` | `float` | `None` (service default: `1.2`) | _(Optional)_ BM25 term-frequency saturation, `>= 0`. Requires at least one full-text field. |
@@ -42,14 +44,14 @@ client.create_index(
 
 ### Key management
 
-Pass exactly one of `index_key` or `kms_name`. The service rejects both together with `ValidationError` (HTTP `400`), whatever the KMS provider.
+Pass exactly one of `encryption_key` or `kms_name`. The service rejects both together with `ValidationError` (HTTP `400`), whatever the KMS provider.
 
-- **SDK-supplied KEK:** pass `index_key`. Supply the same key again on every [`load_index()`](./load-index).
-- **KMS-backed:** pass `kms_name`. The service generates the key, wraps it with the named provider, and stores the wrapped key. Later calls omit `index_key`.
+- **SDK-supplied KEK:** pass `encryption_key`. Supply the same key again on every [`load_collection()`](./load-index).
+- **KMS-backed:** pass `kms_name`. The service generates the key, wraps it with the named provider, and stores the wrapped key. Later calls omit `encryption_key`.
 
 ### Storage precision
 
-`storage_precision` sets the format used to store the index's vector embeddings. Every value works with every metric.
+`storage_precision` sets the format used to store the collection's vector embeddings. Every value works with every metric.
 
 | Value | Bits per dimension |
 |-------|--------------------|
@@ -78,15 +80,15 @@ Each field takes three settings:
 
 | Setting | Default | Effect |
 |---------|---------|--------|
-| `filterable` | `True` | Indexes the field, so filters on it resolve from the index. `False` still stores the field but doesn't index it; see [Filters the index cannot answer](#filters-the-index-cannot-answer). |
-| `pattern` | `False` | Also builds a regex dictionary, so `$regex` and `$contains` resolve from the index. Requires `filterable=True`. |
+| `filterable` | `True` | Indexes the field, so filters on it resolve from the metadata index. `False` still stores the field but doesn't index it; see [Filters the metadata index cannot answer](#filters-the-metadata-index-cannot-answer). |
+| `pattern` | `False` | Also builds a regex dictionary, so `$regex` and `$contains` resolve from the metadata index. Requires `filterable=True`. |
 | `full_text` | `False` | Sends the field's text through the BM25 analyzer instead of exact-match indexing. Implies `filterable=False`; an explicit `filterable=True` with it is rejected with `ValidationError` (HTTP `422`). Can't be combined with `pattern=True`. |
 
-#### Filters the index cannot answer
+#### Filters the metadata index cannot answer
 
-The index can answer a filter when the field is filterable and, for `$regex` or `$contains`, the field also has `pattern` set. Any other filter is handled differently depending on the call:
+The metadata index can answer a filter when the field is filterable and, for `$regex` or `$contains`, the field also has `pattern` set. Any other filter is handled differently depending on the call:
 
-| Call | Filter the index can't answer |
+| Call | Filter the metadata index can't answer |
 |------|-------------------------------|
 | [`query()`](../encrypted-index/query) without `text` | Still works, but slower: the filter is applied to the decrypted metadata after the search. |
 | [`query()`](../encrypted-index/query) with `text` | Rejected with `ValidationError`. |
@@ -104,16 +106,16 @@ The stored policy is returned by the [`metadata_schema`](../getters#metadata_sch
 
 ### Returns
 
-An `EncryptedIndex` bound to the new index. For KMS-backed indexes it holds no plaintext key.
+A `Collection` bound to the new collection. For KMS-backed collections it holds no plaintext key.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="cyborgdb.ValidationError">
-        Before any request is sent: neither `index_key` nor `kms_name` is passed, `index_key` is not 32 bytes, or `storage_precision` is not one of the six values above. From the service: the index name already exists, both `index_key` and `kms_name` were passed, or the `kms_name` slot is unknown (HTTP `400`); or `metadata_schema` combines settings that aren't allowed (HTTP `422`).
+        Before any request is sent: neither `encryption_key` nor `kms_name` is passed, both `encryption_key` and its deprecated alias `index_key` are passed, `encryption_key` is not 32 bytes, or `storage_precision` is not one of the six values above. From the service: the collection name already exists, both `encryption_key` and `kms_name` were passed, or the `kms_name` slot is unknown (HTTP `400`); or `metadata_schema` combines settings that aren't allowed (HTTP `422`).
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The client's `api_key` is missing or invalid (HTTP `401`), or is a per-user key: creating an index requires the root key (HTTP `403`).
+        The client's `api_key` is missing or invalid (HTTP `401`), or is a per-user key: creating a collection requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError">
         The service returns `5xx`, including KMS wrap failures (`502`).
@@ -134,44 +136,44 @@ from cyborgdb import Client
 
 client = Client(base_url='http://localhost:8000', api_key='your-api-key')
 
-index_key = client.generate_key()
+encryption_key = client.generate_key()
 
 # The dimension is detected from the first upsert
-index = client.create_index('documents', index_key=index_key)
+collection = client.create_collection('documents', encryption_key=encryption_key)
 ```
 
-<Note>Store `index_key` securely: it is needed to load the index again. See [Generate Key](./generate-key).</Note>
+<Note>Store `encryption_key` securely: it is needed to load the collection again. See [Generate Key](./generate-key).</Note>
 
 #### Explicit dimension and metric
 
 ```python
-index = client.create_index(
+collection = client.create_collection(
     'documents_384',
-    index_key=index_key,
+    encryption_key=encryption_key,
     dimension=384,
     metric='cosine',
 )
 ```
 
-#### KMS-backed index
+#### KMS-backed collection
 
 ```python
 # The service generates the key and wraps it with the 'prod-aws' registry slot.
-index = client.create_index(
+collection = client.create_collection(
     'kms_documents',
     kms_name='prod-aws',
     dimension=384,
 )
-# Later calls, including load_index(), omit index_key.
+# Later calls, including load_collection(), omit encryption_key.
 ```
 
 #### Automatic embeddings
 
 ```python
 # The dimension is taken from the embedding model
-index = client.create_index(
+collection = client.create_collection(
     'semantic_docs',
-    index_key=index_key,
+    encryption_key=encryption_key,
     embedding_model='all-MiniLM-L6-v2',
 )
 ```
@@ -181,9 +183,9 @@ See [Auto-Generate Embeddings](../../guides/data-operations/add-items#automatic-
 #### Reduced storage with TurboQuant
 
 ```python
-index = client.create_index(
+collection = client.create_collection(
     'compact_docs',
-    index_key=index_key,
+    encryption_key=encryption_key,
     dimension=768,
     storage_precision='tq8',
 )
@@ -192,34 +194,34 @@ index = client.create_index(
 #### Per-field metadata policy
 
 ```python
-index = client.create_index(
-    'docs_index',
-    index_key=index_key,
+collection = client.create_collection(
+    'docs_collection',
+    encryption_key=encryption_key,
     dimension=4,
     metadata_schema={
         'title':         {'filterable': True, 'pattern': True},
         'internal_blob': {'filterable': False},
     },
 )
-index.upsert([
+collection.upsert([
     {'id': 'doc1', 'vector': [0.1, 0.2, 0.3, 0.4], 'metadata': {'title': 'intro to encryption'}},
     {'id': 'doc2', 'vector': [0.5, 0.6, 0.7, 0.8], 'metadata': {'title': 'advanced setup'}},
 ])
 
-# $regex resolves from the index because 'title' has pattern=True
-print(index.query_metadata(filters={'title': {'$regex': '^intro'}}))
+# $regex resolves from the metadata index because 'title' has pattern=True
+print(collection.query_metadata(filters={'title': {'$regex': '^intro'}}))
 # Output: [{'id': 'doc1'}]
 ```
 
 #### Full-text search fields
 
 ```python
-index = client.create_index(
+collection = client.create_collection(
     'articles',
-    index_key=index_key,
+    encryption_key=encryption_key,
     dimension=4,
     text_fields=['body'],
 )
-print(index.bm25)
+print(collection.bm25)
 # Output: {'k1': 1.2, 'b': 0.75, 'analyzer_version': 'en/1;sw=2de831ef7be676b6;snowball-english-utf8-3.0.1'}
 ```

@@ -4,10 +4,10 @@ mode: "wide"
 noindex: true
 ---
 
-Permanently removes items from the index by ID, along with their contents and metadata.
+Permanently removes items from the collection by ID, along with their documents and metadata.
 
 ```go
-func (e *EncryptedIndex) Delete(ctx context.Context, ids []string) error
+func (e *Collection) Delete(ctx context.Context, ids []string) error
 ```
 
 ### Parameters
@@ -37,11 +37,11 @@ See [Errors](../errors).
 ### Example Usage
 
 ```go
-if err := index.Delete(ctx, []string{"doc1", "doc2"}); err != nil {
+if err := collection.Delete(ctx, []string{"doc1", "doc2"}); err != nil {
     log.Fatal(err)
 }
 
-ids, err := index.ListIDs(ctx)
+ids, err := collection.ListIDs(ctx)
 if err != nil {
     log.Fatal(err)
 }

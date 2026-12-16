@@ -10,10 +10,10 @@ Every failed request to the service raises a subclass of `cyborgdb.CyborgDBError
 import cyborgdb
 
 try:
-    index = client.load_index("missing-index", index_key)
+    collection = client.load_collection("missing-collection", encryption_key)
 except cyborgdb.NotFoundError as e:
     print(e.status_code, e.detail)
-# Output: 404 No KMS envelope for index 'missing-index'
+# Output: 404 No KMS envelope for collection 'missing-collection'
 ```
 
 ## Exception classes
@@ -21,8 +21,8 @@ except cyborgdb.NotFoundError as e:
 | Class | Raised for | `retryable` |
 |-------|------------|-------------|
 | `ValidationError` | HTTP `400` or `422`: the service rejected the request's arguments. | `False` |
-| `AuthenticationError` | HTTP `401` or `403`: a missing or invalid `api_key`, a non-root key used for a root-only operation, or an `index_key` that doesn't match an index that has vectors and is already in the service's cache. | `False` |
-| `NotFoundError` | HTTP `404`: the index or resource does not exist. | `False` |
+| `AuthenticationError` | HTTP `401` or `403`: a missing or invalid `api_key`, a non-root key used for a root-only operation, or an `encryption_key` that doesn't match a collection that has vectors and is already in the service's cache. | `False` |
+| `NotFoundError` | HTTP `404`: the collection or resource does not exist. | `False` |
 | `ConflictError` | HTTP `409`: the request conflicts with the current state on the server. | `False` |
 | `RateLimitError` | HTTP `429`. The service does not rate-limit requests yet. | `True` |
 | `ServiceError` | Any HTTP `5xx` response. | `True` |
@@ -46,7 +46,7 @@ The original exception is kept as `__cause__`.
 
 ```python
 try:
-    index.query_metadata(filters={"category": {"$regex": "^re"}})
+    collection.query_metadata(filters={"category": {"$regex": "^re"}})
 except cyborgdb.ValidationError as e:
     print(e.status_code)
     print(e.detail)
@@ -77,7 +77,7 @@ import time
 
 for attempt in range(3):
     try:
-        results = index.query(query_vectors=[0.1, 0.2, 0.3, 0.4], top_k=5)
+        results = collection.query(query_vectors=[0.1, 0.2, 0.3, 0.4], top_k=5)
         break
     except cyborgdb.CyborgDBError as e:
         if not e.retryable or attempt == 2:
@@ -89,21 +89,28 @@ for attempt in range(3):
 
 Argument checks that run in the SDK, before anything is sent to the service, raise `cyborgdb.ValidationError` with `status_code` `None`. They cover:
 
-- an `index_key` that isn't 32 bytes, or neither `index_key` nor `kms_name` passed to `create_index()`
+- an `encryption_key` that isn't 32 bytes, or neither `encryption_key` nor `kms_name` passed to `create_collection()`
+- a new name and its deprecated alias passed together, even with equal values: `encryption_key` with `index_key`, `documents` with `contents`, or `query_document` with `query_contents` (an upsert item carrying both `"document"` and `"contents"` is only rejected when their text differs)
 - an invalid `storage_precision`
+- an `include` value the method doesn't accept — `get()` takes `"vector"` / `"document"` / `"metadata"` (plus the deprecated `"contents"`), `query()` takes `"distance"` / `"metadata"` — the error names the bad value and lists the accepted ones
 - a NumPy array with the wrong number of dimensions, or a zero-dimension batch
-- mismatched `ids`, `vectors`, `metadata`, or `contents` lengths in `upsert_binary()`
+- mismatched `ids`, `vectors`, `metadata`, or `documents` lengths in `upsert_binary()`
 - an upsert item without an `id`
 - an `order_by` dict with more than one key
 - a `metadata_schema` that isn't a dict
 - a non-finite value (`nan` or `inf`) for `bm25_k1` or `bm25_b`
-- wrong-type arguments the generated request models reject (for example `get(5)`, `delete([1, 2])`, `query(top_k="abc")`, `query_metadata(order_by=5)`, or `query()` with neither `query_vectors` nor `query_contents`). The underlying `pydantic.ValidationError` is translated to `cyborgdb.ValidationError`; `errors` carries field-level details and the rejected values are stripped from the message
+- `query()` with neither `query_vectors` nor `query_document`
+- wrong-type arguments the generated request models reject (for example `get(5)`, `delete([1, 2])`, `query(top_k="abc")`, or `query_metadata(order_by=5)`). The underlying `pydantic.ValidationError` is translated to `cyborgdb.ValidationError`; `errors` carries field-level details and the rejected values are stripped from the message
 
 An argument of the wrong type, such as a list where `upsert_binary()` or `query_binary()` expects a NumPy array, raises a `ValidationError` that is also a `TypeError`, so existing `except TypeError` blocks keep working.
 
+## Deprecated names
+
+Calling a v0.18 spelling — `create_index()`, `load_index()`, `list_indexes()`, `delete_index()`, the `EncryptedIndex` class, the `index_key` / `index_name` / `contents` / `query_contents` arguments — emits a `DeprecationWarning` naming the replacement; the call still works. Passing an old and a new name for the same argument together raises `cyborgdb.ValidationError`, as above.
+
 ## Malformed responses
 
-A `2xx` response whose body does not match the SDK's response models raises `ServiceError` with `status_code` set to the response status and `retryable` `True`. The original parse error is dropped from the cause chain so response values (which can carry decrypted contents) stay out of tracebacks and logs.
+A `2xx` response whose body does not match the SDK's response models raises `ServiceError` with `status_code` set to the response status and `retryable` `True`. The original parse error is dropped from the cause chain so response values (which can carry decrypted documents) stay out of tracebacks and logs.
 
 ## Other statuses
 

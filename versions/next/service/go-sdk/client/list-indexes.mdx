@@ -1,24 +1,26 @@
 ---
-title: "List Indexes"
+title: "List Collections"
 mode: "wide"
 noindex: true
 ---
 
-Returns the names of all indexes on the CyborgDB service.
+Returns the names of all collections on the CyborgDB service.
 
 ```go
-func (c *Client) ListIndexes(ctx context.Context) ([]string, error)
+func (c *Client) ListCollections(ctx context.Context) ([]string, error)
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `ListCollections`. The deprecated spelling `ListIndexes` still works but will be removed.</Note>
 
 ### Returns
 
-A `[]string` of index names. Empty when the service has no indexes.
+A `[]string` of collection names. Empty when the service has no collections.
 
 ### Errors
 
 <AccordionGroup>
     <Accordion title="*AuthenticationError">
-        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: listing indexes requires the root key (HTTP `403`).
+        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: listing collections requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="*ServiceError">
         The service returns `5xx`.
@@ -49,11 +51,11 @@ func main() {
         log.Fatal(err)
     }
 
-    indexes, err := client.ListIndexes(context.Background())
+    collections, err := client.ListCollections(context.Background())
     if err != nil {
         log.Fatal(err)
     }
-    fmt.Println(indexes)
+    fmt.Println(collections)
     // Output: [documents embeddings semantic-search]
 }
 ```

@@ -4,10 +4,10 @@ mode: "wide"
 noindex: true
 ---
 
-`query_binary()` sends query vectors as base64-encoded little-endian `float32` instead of JSON arrays, which is faster for large batches. It accepts the same search and hybrid parameters as [`query()`](./query), except `query_contents`.
+`query_binary()` sends query vectors as base64-encoded little-endian `float32` instead of JSON arrays, which is faster for large batches. It accepts the same search and hybrid parameters as [`query()`](./query), except `query_document`.
 
 ```python
-index.query_binary(
+collection.query_binary(
     query_vectors,
     top_k=None,
     n_probes=None,
@@ -33,7 +33,7 @@ index.query_binary(
 | `top_k` | `int` | `None` (service default: `100`) | _(Optional)_ Results to return per query. Must be at least `1`. |
 | `n_probes` | `int` | `None` (service default: auto) | _(Optional)_ Clusters to probe. |
 | `filters` | `Dict` | `None` | _(Optional)_ Metadata filter. See [Metadata filtering](../types#metadata-filtering). |
-| `include` | `List[str]` | `None` (service default: `[]`) | _(Optional)_ Extra fields per result. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"vector"` or `"contents"` — is rejected with `422` before the query runs. |
+| `include` | `List[str]` | `None` (service default: `[]`) | _(Optional)_ Extra fields per result. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"vector"` or `"document"` — is rejected with `ValidationError` before the query runs. |
 | `greedy` | `bool` | `None` (service default: `False`) | _(Optional)_ Use greedy search. |
 | `rerank_mult` | `int` | `None` (service default: `50`) | _(Optional)_ Stage 1 candidate multiplier before reranking. |
 | `text`, `text_fields`, `text_field_weights`, `require_all_terms`, `alpha`, `rrf_k`, `window_mult` | | `None` | _(Optional)_ Hybrid search parameters. Same meaning and service defaults as on [`query()`](./query#parameters). |
@@ -43,18 +43,18 @@ index.query_binary(
 - **1-D `query_vectors`:** `List[Dict]`, one dict per neighbor.
 - **2-D `query_vectors` with two or more rows:** `List[List[Dict]]`, one inner list per query vector. A 2-D array with one row returns a flat `List[Dict]`.
 
-Each dict has `id`, plus `distance` (vector query) or `score` (hybrid query), and `metadata` when requested. As with [`query()`](./query#result-fields), `vector` and `contents` are not returned.
+Each dict has `id`, plus `distance` (vector query) or `score` (hybrid query), and `metadata` when requested. As with [`query()`](./query#result-fields), `vector` and `document` are not returned.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="cyborgdb.ValidationError">
         - Also a `TypeError`. `query_vectors` is not a NumPy array.
-        - `query_vectors` is not 1-D or 2-D.
-        - The service rejects the query (HTTP `400`/`422`), for example a wrong vector dimension or an `include` value other than `"distance"` / `"metadata"` (the error names the bad value and lists the accepted ones).
+        - `query_vectors` is not 1-D or 2-D, or an `include` value is not `"distance"` / `"metadata"` (the error names the bad value and lists the accepted ones). Raised before any request is sent.
+        - The service rejects the query (HTTP `400`/`422`), for example a wrong vector dimension.
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.
@@ -71,7 +71,7 @@ See [Errors](../errors) for the full hierarchy.
 import numpy as np
 
 q = np.array([0.1, 0.2, 0.3, 0.4], dtype=np.float32)
-results = index.query_binary(q, top_k=2, include=["distance"])
+results = collection.query_binary(q, top_k=2, include=["distance"])
 
 for r in results:
     print(r["id"], round(r["distance"], 4))
@@ -84,7 +84,7 @@ for r in results:
 
 ```python
 queries = np.random.rand(32, 4).astype(np.float32)
-batch_results = index.query_binary(queries, top_k=10)
+batch_results = collection.query_binary(queries, top_k=10)
 print(len(batch_results))
 # Output: 32
 ```

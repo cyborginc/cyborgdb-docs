@@ -1,50 +1,50 @@
 ---
-title: "Add Items to an Encrypted Index"
+title: "Add Items to an Encrypted Collection"
 sidebarTitle: "Add Items"
 mode: "wide"
 noindex: true
 ---
 
-Once you have created or connected to an encrypted index, you can add items to it. To do this, you can use the `upsert()` function:
+Once you have created or connected to an encrypted collection, you can add items to it. To do this, you can use the `upsert()` function:
 
 <CodeGroup>
 ```python Python SDK icon="python"
-# Items to add to the encrypted index
+# Items to add to the encrypted collection
 items = [
     {"id": "item_1", "vector": [0.1, 0.2, 0.3, 0.4]},
     {"id": "item_2", "vector": [0.5, 0.6, 0.7, 0.8]},
     {"id": "item_3", "vector": [0.9, 0.10, 0.11, 0.12]}
 ]
 
-# Add items to the encrypted index
-index.upsert(items)
+# Add items to the encrypted collection
+collection.upsert(items)
 ```
 
 ```javascript JavaScript SDK icon="js"
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items = [
     {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4]},
     {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8]},
     {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12]}
 ];
 
-// Add items to the encrypted index
-await index.upsert({ items });
+// Add items to the encrypted collection
+await collection.upsert({ items });
 ```
 
 ```typescript TypeScript SDK icon="code"
 import { VectorItem, UpsertRequest } from 'cyborgdb';
 
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items: VectorItem[] = [
     {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4]},
     {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8]},
     {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12]}
 ];
 
-// Add items to the encrypted index
+// Add items to the encrypted collection
 const params: UpsertRequest = { items };
-await index.upsert(params);
+await collection.upsert(params);
 ```
 
 ```go Go SDK icon="golang"
@@ -57,15 +57,15 @@ import (
     "github.com/cyborginc/cyborgdb-go"
 )
 
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 items := cyborgdb.VectorItems{
     {Id: "item_1", Vector: []float32{0.1, 0.2, 0.3, 0.4}},
     {Id: "item_2", Vector: []float32{0.5, 0.6, 0.7, 0.8}},
     {Id: "item_3", Vector: []float32{0.9, 0.10, 0.11, 0.12}},
 }
 
-// Add items to the encrypted index
-err := index.Upsert(context.Background(), items)
+// Add items to the encrypted collection
+err := collection.Upsert(context.Background(), items)
 if err != nil {
     log.Fatal(err)
 }
@@ -76,7 +76,7 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
@@ -96,64 +96,64 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
 ```
 </CodeGroup>
 
-## Adding Items with Contents
+## Adding Items with Documents
 
-It's also possible to store item contents alongside vectors. To do this, include `contents` in the `upsert()` call.
+It's also possible to store an item's text alongside its vector. To do this, include `document` in the `upsert()` call.
 
-<Note>In the v0.19 REST API the item's text field is named `document` (with `collection_name` / `encryption_key` for the request); the old names `contents`, `index_name`, and `index_key` are deprecated but still accepted — send either name, not both. The SDKs continue to use `contents` for now.</Note>
+<Note>v0.19 renames the item's text field from `contents` to `document` across the REST API and the SDKs. The old name is deprecated but still accepted with a deprecation warning — an item may carry both spellings only when they hold the same text (so items read back from older data re-upsert cleanly); different text is rejected.</Note>
 
-The contents field accepts both strings and bytes. Bytes are automatically base64-encoded before encryption, while strings are passed as-is. All contents are encrypted before storage using the index key. In Python, contents are returned in their original format (string or bytes) when retrieved with `get()`. In JavaScript/TypeScript, contents are returned as decoded UTF-8 strings. In Go, contents are returned as string.
+The document is transported as a UTF-8 string. In Python, `document` accepts `str` or `bytes` — bytes are sent as their UTF-8 text and must be valid UTF-8. In Go, `VectorItem.Document` is a string pointer (`cyborgdb.String(...)` or `item.SetDocument(...)`), likewise required to be valid UTF-8. All documents are encrypted before storage using the collection's encryption key, and are returned as strings when retrieved with `get()`.
 
 <CodeGroup>
 ```python Python SDK icon="python"
-# Items to add to the encrypted index
+# Items to add to the encrypted collection
 items = [
-    {"id": "item_1", "vector": [0.1, 0.2, 0.3, 0.4], "contents": "Hello!"},
-    {"id": "item_2", "vector": [0.5, 0.6, 0.7, 0.8], "contents": "World!"},
-    {"id": "item_3", "vector": [0.9, 0.10, 0.11, 0.12], "contents": "Cyborg!"}
+    {"id": "item_1", "vector": [0.1, 0.2, 0.3, 0.4], "document": "Hello!"},
+    {"id": "item_2", "vector": [0.5, 0.6, 0.7, 0.8], "document": "World!"},
+    {"id": "item_3", "vector": [0.9, 0.10, 0.11, 0.12], "document": "Cyborg!"}
 ]
 
-# Add items to the encrypted index
-index.upsert(items)
+# Add items to the encrypted collection
+collection.upsert(items)
 ```
 
 ```javascript JavaScript SDK icon="js"
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items = [
-    {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4], contents: "Hello!"},
-    {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8], contents: "World!"},
-    {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12], contents: "Cyborg!"}
+    {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4], document: "Hello!"},
+    {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8], document: "World!"},
+    {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12], document: "Cyborg!"}
 ];
 
-// Add items to the encrypted index
-await index.upsert({ items });
+// Add items to the encrypted collection
+await collection.upsert({ items });
 ```
 
 ```typescript TypeScript SDK icon="code"
 import { VectorItem, UpsertRequest } from 'cyborgdb';
 
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items: VectorItem[] = [
-    {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4], contents: "Hello!"},
-    {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8], contents: "World!"},
-    {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12], contents: "Cyborg!"}
+    {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4], document: "Hello!"},
+    {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8], document: "World!"},
+    {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12], document: "Cyborg!"}
 ];
 
-// Add items to the encrypted index
+// Add items to the encrypted collection
 const params: UpsertRequest = { items };
-await index.upsert(params);
+await collection.upsert(params);
 ```
 
 ```go Go SDK icon="golang"
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 items := cyborgdb.VectorItems{
-    {Id: "item_1", Vector: []float32{0.1, 0.2, 0.3, 0.4}, Contents: cyborgdb.NewNullableContents("Hello!")},
-    {Id: "item_2", Vector: []float32{0.5, 0.6, 0.7, 0.8}, Contents: cyborgdb.NewNullableContents("World!")},
-    {Id: "item_3", Vector: []float32{0.9, 0.10, 0.11, 0.12}, Contents: cyborgdb.NewNullableContents("Cyborg!")},
+    {Id: "item_1", Vector: []float32{0.1, 0.2, 0.3, 0.4}, Document: cyborgdb.String("Hello!")},
+    {Id: "item_2", Vector: []float32{0.5, 0.6, 0.7, 0.8}, Document: cyborgdb.String("World!")},
+    {Id: "item_3", Vector: []float32{0.9, 0.10, 0.11, 0.12}, Document: cyborgdb.String("Cyborg!")},
 }
 
-// Add items to the encrypted index
-err := index.Upsert(context.Background(), items)
+// Add items to the encrypted collection
+err := collection.Upsert(context.Background(), items)
 if err != nil {
     log.Fatal(err)
 }
@@ -164,7 +164,7 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
@@ -191,23 +191,23 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
 
 CyborgDB also supports metadata storage, retrieval and filtering. To add metadata to an item, include `metadata` in the `upsert()` call.
 
-All metadata fields will be encrypted using the index key.
+All metadata fields will be encrypted using the collection's encryption key.
 
 <CodeGroup>
 ```python Python SDK icon="python"
-# Items to add to the encrypted index
+# Items to add to the encrypted collection
 items = [
     {"id": "item_1", "vector": [0.1, 0.2, 0.3, 0.4], "metadata": {"name": "Alice", "age": 30}},
     {"id": "item_2", "vector": [0.5, 0.6, 0.7, 0.8], "metadata": {"name": "Bob", "age": 40}},
     {"id": "item_3", "vector": [0.9, 0.10, 0.11, 0.12], "metadata": {"name": "Charlie", "age": 50}}
 ]
 
-# Add items to the encrypted index
-index.upsert(items)
+# Add items to the encrypted collection
+collection.upsert(items)
 ```
 
 ```go Go SDK icon="golang"
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 items := cyborgdb.VectorItems{
     {
         Id: "item_1", 
@@ -226,23 +226,23 @@ items := cyborgdb.VectorItems{
     },
 }
 
-// Add items to the encrypted index
-err := index.Upsert(context.Background(), items)
+// Add items to the encrypted collection
+err := collection.Upsert(context.Background(), items)
 if err != nil {
     log.Fatal(err)
 }
 ```
 
 ```javascript JavaScript SDK icon="js"
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items = [
     {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4], metadata: {name: "Alice", age: 30}},
     {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8], metadata: {name: "Bob", age: 40}},
     {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12], metadata: {name: "Charlie", age: 50}}
 ];
 
-// Add items to the encrypted index
-await index.upsert({ items });
+// Add items to the encrypted collection
+await collection.upsert({ items });
 ```
 
 ```typescript TypeScript SDK icon="code"
@@ -254,16 +254,16 @@ interface PersonMetadata {
     age: number;
 }
 
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items: VectorItem[] = [
     {id: "item_1", vector: [0.1, 0.2, 0.3, 0.4], metadata: {name: "Alice", age: 30} as PersonMetadata},
     {id: "item_2", vector: [0.5, 0.6, 0.7, 0.8], metadata: {name: "Bob", age: 40} as PersonMetadata},
     {id: "item_3", vector: [0.9, 0.10, 0.11, 0.12], metadata: {name: "Charlie", age: 50} as PersonMetadata}
 ];
 
-// Add items to the encrypted index
+// Add items to the encrypted collection
 const params: UpsertRequest = { items };
-await index.upsert(params);
+await collection.upsert(params);
 ```
 
 ```bash cURL icon="rectangle-terminal"
@@ -271,7 +271,7 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
@@ -298,91 +298,91 @@ For more info on metadata storage and filtering, see [Metadata Filtering](./meta
 
 ## Automatic Embedding Generation
 
-If you provided an `embedding_model` during index creation, you can automatically generate embeddings for items by providing `contents` to the `upsert()` call:
+If you provided an `embedding_model` during collection creation, you can automatically generate embeddings for items by providing `document` to the `upsert()` call:
 
 <CodeGroup>
 ```python Python SDK icon="python"
-# ... index creation and embedding model setup
+# ... collection creation and embedding model setup
 embedding_model = "all-MiniLM-L6-v2"
-index = client.create_index(
-  index_name="my_index",
-  index_key=index_key,
+collection = client.create_collection(
+  collection_name="my_collection",
+  encryption_key=encryption_key,
   embedding_model=embedding_model
 )
 
-# Items to add to the encrypted index
+# Items to add to the encrypted collection
 items = [
-    {"id": "item_1", "contents": "Hello, World!"},
-    {"id": "item_2", "contents": "Hello, Cyborg!"}
+    {"id": "item_1", "document": "Hello, World!"},
+    {"id": "item_2", "document": "Hello, Cyborg!"}
 ]
 
-# Add items to the encrypted index
-index.upsert(items)
+# Add items to the encrypted collection
+collection.upsert(items)
 ```
 
 ```javascript JavaScript SDK icon="js"
-// ... index creation and embedding model setup
+// ... collection creation and embedding model setup
 const embeddingModel = "all-MiniLM-L6-v2";
-const index = await client.createIndex({
-    indexName: "my_index",
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: "my_collection",
+    encryptionKey,
     embeddingModel
 });
 
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items = [
-    {id: "item_1", contents: "Hello, World!"},
-    {id: "item_2", contents: "Hello, Cyborg!"}
+    {id: "item_1", document: "Hello, World!"},
+    {id: "item_2", document: "Hello, Cyborg!"}
 ];
 
-// Add items to the encrypted index
-await index.upsert({ items });
+// Add items to the encrypted collection
+await collection.upsert({ items });
 ```
 
 ```typescript TypeScript SDK icon="code"
-import { VectorItem, UpsertRequest, EncryptedIndex, CreateIndexRequest } from 'cyborgdb';
+import { VectorItem, UpsertRequest, Collection, CreateCollectionRequest } from 'cyborgdb';
 
-// ... index creation and embedding model setup
+// ... collection creation and embedding model setup
 const embeddingModel: string = "all-MiniLM-L6-v2";
-const indexParams: CreateIndexRequest = {
-    indexName: "my_index",
-    indexKey,
+const collectionParams: CreateCollectionRequest = {
+    collectionName: "my_collection",
+    encryptionKey,
     embeddingModel
 };
-const index: EncryptedIndex = await client.createIndex(indexParams);
+const collection: Collection = await client.createCollection(collectionParams);
 
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 const items: VectorItem[] = [
-    {id: "item_1", contents: "Hello, World!"},
-    {id: "item_2", contents: "Hello, Cyborg!"}
+    {id: "item_1", document: "Hello, World!"},
+    {id: "item_2", document: "Hello, Cyborg!"}
 ];
 
-// Add items to the encrypted index
+// Add items to the encrypted collection
 const params: UpsertRequest = { items };
-await index.upsert(params);
+await collection.upsert(params);
 ```
 
 ```go Go SDK icon="golang"
-// Items to add to the encrypted index
+// Items to add to the encrypted collection
 items := cyborgdb.VectorItems{
-    {Id: "item_1", Contents: cyborgdb.NewNullableContents("Hello, World!")},
-    {Id: "item_2", Contents: cyborgdb.NewNullableContents("Hello, Cyborg!")},
+    {Id: "item_1", Document: cyborgdb.String("Hello, World!")},
+    {Id: "item_2", Document: cyborgdb.String("Hello, Cyborg!")},
 }
 
-// Add items to the encrypted index
-err := index.Upsert(context.Background(), items)
+// Add items to the encrypted collection
+err := collection.Upsert(context.Background(), items)
 if err != nil {
     log.Fatal(err)
 }
 ```
 
 ```bash cURL icon="rectangle-terminal"
-# For indexes created with embedding_model
+# For collections created with embedding_model
 curl -X POST "http://localhost:8000/v1/vectors/upsert" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "items": [
          {
@@ -398,13 +398,13 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
 ```
 </CodeGroup>
 
-In this example, the `embedding_model` will automatically generate embeddings for the `contents` field. The contents will also be stored alongside the generated embeddings.
+In this example, the `embedding_model` will automatically generate embeddings for the `document` field. The document will also be stored alongside the generated embeddings.
 
 This feature uses various embedding models available through the service. You can use any model supported by the CyborgDB service, including models from the [HuggingFace Model Hub](https://huggingface.co/models).
 
 ## Automatic training on upsert
 
-`upsert` may trigger background training automatically: by default, an untrained index is trained once it holds more than 65,536 vectors, and a trained index is retrained as it grows. See [How automatic training works](../advanced/train-index#how-automatic-training-works) for the exact rules. When training is triggered, the upsert response carries two extra fields:
+`upsert` may trigger background training automatically: by default, an untrained collection is trained once it holds more than 65,536 vectors, and a trained collection is retrained as it grows. See [How automatic training works](../advanced/train-index#how-automatic-training-works) for the exact rules. When training is triggered, the upsert response carries two extra fields:
 
 ```json
 {
@@ -415,13 +415,13 @@ This feature uses various embedding models available through the service. You ca
 }
 ```
 
-Training runs asynchronously — the upsert itself does not block on it. Use `isTraining()` (per-index) or `GET /v1/collections/training-status` (global) to poll progress.
+Training runs asynchronously — the upsert itself does not block on it. Use `isTraining()` (per-collection) or `GET /v1/collections/training-status` (global) to poll progress.
 
-To disable this behavior — e.g. when benchmarking a fixed index state — set `AUTO_TRAIN_DISABLED=true` on the service. Explicit `train()` / `POST /v1/collections/train` keep working in either mode.
+To disable this behavior — e.g. when benchmarking a fixed collection state — set `AUTO_TRAIN_DISABLED=true` on the service. Explicit `train()` / `POST /v1/collections/train` keep working in either mode.
 
 ## API Reference
 
-For more information on adding items to an encrypted index, refer to the API reference:
+For more information on adding items to an encrypted collection, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/encrypted-index/upsert" icon="rectangle-terminal">

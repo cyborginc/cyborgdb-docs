@@ -4,15 +4,15 @@ mode: "wide"
 noindex: true
 ---
 
-Returns every item ID in the index.
+Returns every item ID in the collection.
 
 ```go
-func (e *EncryptedIndex) ListIDs(ctx context.Context) (*ListIDsResponse, error)
+func (e *Collection) ListIDs(ctx context.Context) (*ListIDsResponse, error)
 ```
 
 ### Returns
 
-`*ListIDsResponse` with `Ids []string` (all IDs in the index) and `Count int32`.
+`*ListIDsResponse` with `Ids []string` (all IDs in the collection) and `Count int32`.
 
 ### Errors
 
@@ -30,7 +30,7 @@ See [Errors](../errors).
 ### Example Usage
 
 ```go
-res, err := index.ListIDs(ctx)
+res, err := collection.ListIDs(ctx)
 if err != nil {
     log.Fatal(err)
 }
@@ -39,7 +39,7 @@ fmt.Println(res.Count, slices.Contains(res.Ids, "doc1"))
 
 // Fetch items in batches of 100
 for i := 0; i < len(res.Ids); i += 100 {
-    batch, err := index.Get(ctx, res.Ids[i:min(i+100, len(res.Ids))], nil)
+    batch, err := collection.Get(ctx, res.Ids[i:min(i+100, len(res.Ids))], nil)
     if err != nil {
         log.Fatal(err)
     }

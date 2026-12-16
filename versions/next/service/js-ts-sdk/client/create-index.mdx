@@ -1,15 +1,15 @@
 ---
-title: "Create Index"
+title: "Create Collection"
 mode: "wide"
 noindex: true
 ---
 
-Creates a new encrypted index on the service and returns an `EncryptedIndex` bound to it.
+Creates a new encrypted collection on the service and returns a `Collection` bound to it.
 
 ```typescript
-async createIndex({
-    indexName: string,
-    indexKey?: Uint8Array,
+async createCollection({
+    collectionName: string,
+    encryptionKey?: Uint8Array,
     kmsName?: string,
     dimension?: number,
     metric?: 'euclidean' | 'squared_euclidean' | 'cosine',
@@ -19,8 +19,10 @@ async createIndex({
     textFields?: string[],
     bm25K1?: number,
     bm25B?: number,
-}): Promise<EncryptedIndex>
+}): Promise<Collection>
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `createCollection()` and its options are `collectionName` / `encryptionKey`. The deprecated spellings still work but log a one-time deprecation warning and will be removed: `createIndex({ indexName, indexKey, ... })`, and `createCollection()` also accepts `indexKey` in place of `encryptionKey`. Passing an old and a new name at once (`encryptionKey` **and** `indexKey`) throws `CyborgDBValidationError`.</Note>
 
 <Note>There is one index type, configured with flat fields. The earlier `IndexIVFFlat`, `IndexIVFPQ`, and `IndexIVFSQ` types and the `indexConfig` argument no longer exist.</Note>
 
@@ -28,13 +30,13 @@ async createIndex({
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `indexName` | `string` | - | Unique name for the index. |
-| `indexKey` | `Uint8Array` | `undefined` | _(Optional)_ 32-byte encryption key (SDK-supplied KEK). Pass either `indexKey` or `kmsName`, never both. |
+| `collectionName` | `string` | - | Unique name for the collection. (Deprecated alias on `createIndex()`: `indexName`.) |
+| `encryptionKey` | `Uint8Array` | `undefined` | _(Optional)_ 32-byte encryption key (SDK-supplied KEK). Pass either `encryptionKey` or `kmsName`, never both. (Deprecated alias: `indexKey`.) |
 | `kmsName` | `string` | `undefined` | _(Optional)_ Name of a `kms.registry` entry in the service YAML. The service generates the KEK and wraps it with that provider; the SDK never sees the plaintext key. |
 | `dimension` | `number` | `undefined` | _(Optional)_ Vector dimensionality. When omitted, the service detects it from the first upsert. |
 | `metric` | `string` | `undefined` (service default: `'euclidean'`) | _(Optional)_ `'euclidean'`, `'squared_euclidean'`, or `'cosine'`. |
 | `embeddingModel` | `string` | `undefined` | _(Optional)_ Name of one of the service's built-in embedding models (listed by `GET /v1/embedding-models`), used for automatic embedding generation. When set, `dimension` is taken from the model. |
-| `storagePrecision` | `string` | `undefined` (service default: `'float32'`) | _(Optional)_ Storage format for the index's stored vector embeddings. See [Storage precision](#storage-precision). |
+| `storagePrecision` | `string` | `undefined` (service default: `'float32'`) | _(Optional)_ Storage format for the collection's stored vector embeddings. See [Storage precision](#storage-precision). |
 | `metadataSchema` | `{ [field: string]: MetadataFieldPolicy }` | `undefined` | _(Optional)_ Per-field metadata indexing policy. Fixed at creation and cannot be changed later. See [Metadata schema](#metadata-schema). |
 | `textFields` | `string[]` | `undefined` | _(Optional)_ Metadata fields to index for BM25 full-text search. Shorthand for `{ fullText: true }` in `metadataSchema`. Enables `text` on [`query()`](../encrypted-index/query) and [`queryMetadata()`](../encrypted-index/query-metadata). |
 | `bm25K1` | `number` | `undefined` (service default: `1.2`) | _(Optional)_ BM25 term-frequency saturation, `>= 0`. Requires at least one full-text field. |
@@ -42,14 +44,14 @@ async createIndex({
 
 ### Key management
 
-Pass exactly one of `indexKey` or `kmsName`. The service rejects both together with `CyborgDBValidationError` (HTTP `400`), whatever the KMS provider.
+Pass exactly one of `encryptionKey` or `kmsName`. The service rejects both together with `CyborgDBValidationError` (HTTP `400`), whatever the KMS provider.
 
-- **SDK-supplied KEK:** pass `indexKey`. Supply the same key again on every [`loadIndex()`](./load-index).
-- **KMS-backed:** pass `kmsName`. The service generates the key, wraps it with the named provider, and stores the wrapped key. Later calls omit `indexKey`.
+- **SDK-supplied KEK:** pass `encryptionKey`. Supply the same key again on every [`loadCollection()`](./load-index).
+- **KMS-backed:** pass `kmsName`. The service generates the key, wraps it with the named provider, and stores the wrapped key. Later calls omit `encryptionKey`.
 
 ### Storage precision
 
-`storagePrecision` sets the format used to store the index's vector embeddings. Every value works with every metric.
+`storagePrecision` sets the format used to store the collection's vector embeddings. Every value works with every metric.
 
 | Value | Bits per dimension |
 |-------|--------------------|
@@ -84,7 +86,7 @@ Each field takes three settings (the [`MetadataFieldPolicy`](../types#metadatafi
 
 #### Filters the index cannot answer
 
-The index can answer a filter when the field is filterable and, for `$regex` or `$contains`, the field also has `pattern` set. Any other filter is handled differently depending on the call:
+The encrypted metadata index can answer a filter when the field is filterable and, for `$regex` or `$contains`, the field also has `pattern` set. Any other filter is handled differently depending on the call:
 
 | Call | Filter the index can't answer |
 |------|-------------------------------|
@@ -104,17 +106,17 @@ The stored policy is returned by the [`metadataSchema()`](../getters#metadatasch
 
 ### Returns
 
-`Promise<EncryptedIndex>` bound to the new index. For KMS-backed indexes it holds no plaintext key.
+`Promise<Collection>` bound to the new collection. For KMS-backed collections it holds no plaintext key.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="CyborgDBValidationError">
-        - Neither `indexKey` nor `kmsName` is passed, or `indexKey` is not 32 bytes. Thrown before any request is sent.
-        - The service rejects the request (HTTP `400`/`422`): the index name already exists, both `indexKey` and `kmsName` were passed, the `kmsName` slot is unknown, `storagePrecision` isn't one of the six values, or `metadataSchema` combines settings that aren't allowed.
+        - Neither `encryptionKey` nor `kmsName` is passed, `encryptionKey` is not 32 bytes, or both `encryptionKey` and its deprecated alias `indexKey` are passed. Thrown before any request is sent.
+        - The service rejects the request (HTTP `400`/`422`): the collection name already exists, both `encryptionKey` and `kmsName` were passed, the `kmsName` slot is unknown, `storagePrecision` isn't one of the six values, or `metadataSchema` combines settings that aren't allowed.
     </Accordion>
     <Accordion title="CyborgDBAuthenticationError">
-        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: creating an index requires the root key (HTTP `403`).
+        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: creating a collection requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`, including KMS wrap failures (`502`).
@@ -135,44 +137,44 @@ import { Client } from 'cyborgdb';
 
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'your-api-key' });
 
-const indexKey = Client.generateKey();
+const encryptionKey = Client.generateKey();
 
 // The dimension is detected from the first upsert
-const index = await client.createIndex({ indexName: 'documents', indexKey });
+const collection = await client.createCollection({ collectionName: 'documents', encryptionKey });
 ```
 
-<Note>Store `indexKey` securely: it is needed to load the index again. See [Generate Key](./generate-key).</Note>
+<Note>Store `encryptionKey` securely: it is needed to load the collection again. See [Generate Key](./generate-key).</Note>
 
 #### Explicit dimension and metric
 
 ```typescript
-const index = await client.createIndex({
-    indexName: 'documents_384',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'documents_384',
+    encryptionKey,
     dimension: 384,
     metric: 'cosine',
 });
 ```
 
-#### KMS-backed index
+#### KMS-backed collection
 
 ```typescript
 // The service generates the key and wraps it with the 'prod-aws' registry slot.
-const index = await client.createIndex({
-    indexName: 'kms_documents',
+const collection = await client.createCollection({
+    collectionName: 'kms_documents',
     kmsName: 'prod-aws',
     dimension: 384,
 });
-// Later calls, including loadIndex(), omit indexKey.
+// Later calls, including loadCollection(), omit encryptionKey.
 ```
 
 #### Automatic embeddings
 
 ```typescript
 // The dimension is taken from the embedding model
-const index = await client.createIndex({
-    indexName: 'semantic_docs',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'semantic_docs',
+    encryptionKey,
     embeddingModel: 'all-MiniLM-L6-v2',
 });
 ```
@@ -182,9 +184,9 @@ See [Auto-Generate Embeddings](../../guides/data-operations/add-items#automatic-
 #### Reduced storage with TurboQuant
 
 ```typescript
-const index = await client.createIndex({
-    indexName: 'compact_docs',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'compact_docs',
+    encryptionKey,
     dimension: 768,
     storagePrecision: 'tq8',
 });
@@ -193,16 +195,16 @@ const index = await client.createIndex({
 #### Per-field metadata policy
 
 ```typescript
-const index = await client.createIndex({
-    indexName: 'docs_index',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'docs_collection',
+    encryptionKey,
     dimension: 4,
     metadataSchema: {
         title:        { filterable: true, pattern: true },
         internalBlob: { filterable: false },
     },
 });
-await index.upsert({
+await collection.upsert({
     items: [
         { id: 'doc1', vector: [0.1, 0.2, 0.3, 0.4], metadata: { title: 'intro to encryption' } },
         { id: 'doc2', vector: [0.5, 0.6, 0.7, 0.8], metadata: { title: 'advanced setup' } },
@@ -210,20 +212,20 @@ await index.upsert({
 });
 
 // $regex resolves from the index because 'title' has pattern: true
-console.log(await index.queryMetadata({ filters: { title: { $regex: '^intro' } } }));
+console.log(await collection.queryMetadata({ filters: { title: { $regex: '^intro' } } }));
 // Output: [ { id: 'doc1' } ]
 ```
 
 #### Full-text search fields
 
 ```typescript
-const index = await client.createIndex({
-    indexName: 'articles',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'articles',
+    encryptionKey,
     dimension: 4,
     textFields: ['body'],
 });
-console.log(await index.bm25());
+console.log(await collection.bm25());
 // Output:
 // {
 //   k1: 1.2,

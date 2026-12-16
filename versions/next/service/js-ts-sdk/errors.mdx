@@ -12,7 +12,7 @@ import { Client, CyborgDBAuthenticationError } from 'cyborgdb';
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'wrong-key' });
 
 try {
-    await client.listIndexes();
+    await client.listCollections();
 } catch (error) {
     if (error instanceof CyborgDBAuthenticationError) {
         console.log(error.statusCode, error.detail);
@@ -25,9 +25,9 @@ try {
 
 | Class | Thrown for | `retryable` |
 |-------|------------|-------------|
-| `CyborgDBValidationError` | HTTP `400` or `422`: the service rejected the request's arguments. Also thrown by the `Client` constructor for an invalid `baseUrl`. | `false` |
-| `CyborgDBAuthenticationError` | HTTP `401` or `403`: a missing or invalid `apiKey`, a non-root key used for a root-only operation, or an `indexKey` that doesn't match an index that has vectors and is already in the service's cache. Inspect `kind` to tell the cases apart — `unauthenticated` (API key missing or rejected), `wrong_key` (the index key doesn't decrypt the index), `permission_denied`, or `quota_exceeded`. | `false` |
-| `CyborgDBNotFoundError` | HTTP `404`: the index or resource does not exist. | `false` |
+| `CyborgDBValidationError` | HTTP `400` or `422`: the service rejected the request's arguments. Also thrown by the `Client` constructor for an invalid `baseUrl`, and when a deprecated name is passed together with its replacement (e.g. `indexKey` and `encryptionKey`). | `false` |
+| `CyborgDBAuthenticationError` | HTTP `401` or `403`: a missing or invalid `apiKey`, a non-root key used for a root-only operation, or an `encryptionKey` that doesn't match a collection that has vectors and is already in the service's cache. Inspect `kind` to tell the cases apart — `unauthenticated` (API key missing or rejected), `wrong_key` (the encryption key doesn't decrypt the collection), `permission_denied`, or `quota_exceeded`. | `false` |
+| `CyborgDBNotFoundError` | HTTP `404`: the collection or resource does not exist. | `false` |
 | `CyborgDBConflictError` | HTTP `409`: the request conflicts with the current state on the server. | `false` |
 | `CyborgDBRateLimitError` | HTTP `429`. The service does not rate-limit requests yet. | `true` |
 | `CyborgDBServiceError` | Any HTTP `5xx` response. | `true` |
@@ -43,7 +43,7 @@ All seven classes extend `CyborgDBError`, which extends `Error`, so existing `ca
 | `detail` | `string \| null` | The service's error message, from the response body's `detail` field. |
 | `requestId` | `string \| null` | Value of the `X-Request-Id` response header, when the service sends one. Include it when reporting a problem. |
 | `retryAfter` | `number \| null` | Seconds from a numeric `Retry-After` header. |
-| `indexName` | `string \| null` | The index the call targeted. Set by `loadIndex()` and by `upsert()` with `items` or `number[][]` vectors; `null` for other calls, including `Float32Array` upserts. |
+| `collectionName` | `string \| null` | The collection the call targeted. Set by `loadCollection()`, `deleteCollection()`, and `upsert()` with `items` or `number[][]` vectors; `null` for other calls, including `Float32Array` upserts. (Deprecated alias: `indexName`, which holds the same value.) |
 | `kind` | `string \| null` | Machine-readable error category for branching where a status is shared. Known values: `invalid_argument`, `unauthenticated`, `wrong_key`, `permission_denied`, `quota_exceeded`, `not_found`, `already_exists`, `failed_precondition`, `rate_limited`, `unavailable`, `data_loss`, `internal`, `transport`. Treat an unknown value like `internal`. The SDK fills `kind` from the service's `kind` field when present, otherwise derives it from the status code. `null` only when no status and no kind are available. |
 | `errors` | `FieldError[]` | Per-field rejections from the service — one `{ field, message, type }` each, where `field` is a dotted path (e.g. `"body.items.0.vector"`), `message` is the human-readable reason, and `type` is a machine-readable slug (e.g. `"missing"`). Empty when the request didn't fail field validation. |
 | `retryable` | `boolean` | Fixed per class; see the table above. |
@@ -53,7 +53,7 @@ All seven classes extend `CyborgDBError`, which extends `Error`, so existing `ca
 import { CyborgDBValidationError } from 'cyborgdb';
 
 try {
-    await index.queryMetadata({ filters: { category: { $regex: '^re' } } });
+    await collection.queryMetadata({ filters: { category: { $regex: '^re' } } });
 } catch (error) {
     if (error instanceof CyborgDBValidationError) {
         console.log(error.statusCode);
@@ -74,7 +74,7 @@ import { CyborgDBError } from 'cyborgdb';
 
 for (let attempt = 0; attempt < 3; attempt++) {
     try {
-        await index.query({ queryVectors: [0.1, 0.2, 0.3, 0.4], topK: 5 });
+        await collection.query({ queryVectors: [0.1, 0.2, 0.3, 0.4], topK: 5 });
         break;
     } catch (error) {
         if (!(error instanceof CyborgDBError) || !error.retryable || attempt === 2) {
@@ -90,10 +90,11 @@ for (let attempt = 0; attempt < 3; attempt++) {
 
 Argument checks that run in the SDK, before anything is sent to the service, throw `CyborgDBValidationError` with `statusCode` `null`. This covers:
 
-- an `indexKey` that isn't 32 bytes, or neither `indexKey` nor `kmsName` passed to `createIndex()`
-- `query()` with neither `queryVectors` nor `queryContents`, or a `Float32Array` without `dimension`
+- an `encryptionKey` that isn't 32 bytes, or neither `encryptionKey` nor `kmsName` passed to `createCollection()`
+- `query()` with neither `queryVectors` nor `queryDocument`, with both at once, or a `Float32Array` without `dimension`
 - malformed `upsert()` input, such as mismatched array lengths
 - a `queryMetadata()` `orderBy` object with more than one key
+- a deprecated name passed together with its replacement, e.g. `indexKey` and `encryptionKey`, `contents` and `documents`, or `queryContents` and `queryDocument`
 
 ## Other statuses
 

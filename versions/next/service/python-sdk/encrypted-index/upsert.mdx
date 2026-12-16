@@ -4,15 +4,17 @@ mode: "wide"
 noindex: true
 ---
 
-Adds vectors to the index, or replaces existing vectors with the same ID. `upsert()` takes one of two shapes:
+Adds vectors to the collection, or replaces existing vectors with the same ID. `upsert()` takes one of two shapes:
 
 ```python
 # Shape 1: a list of item dicts
-index.upsert(items)
+collection.upsert(items)
 
 # Shape 2: parallel arrays of IDs and a NumPy array of vectors
-index.upsert(ids, vectors)
+collection.upsert(ids, vectors)
 ```
+
+<Note>v0.19 renames the item text field *contents* to *document*: each item dict carries its text under `"document"`. The deprecated key `"contents"` is still accepted (with a `DeprecationWarning`) but will be removed. An item carrying both keys is accepted when they hold the same text — so an item read back by [`get()`](./get), which returns both, can be upserted as is — and rejected with `ValidationError` when they differ.</Note>
 
 ### Parameters
 
@@ -27,13 +29,13 @@ Each dict can contain:
 ```python
 {
     "id": str,               # Required. Unique identifier.
-    "vector": List[float],   # Optional if the index has an embedding model and "contents" is set.
-    "contents": str | bytes, # Optional. Encrypted before storage.
+    "vector": List[float],   # Optional if the collection has an embedding model and "document" is set.
+    "document": str | bytes, # Optional. Encrypted before storage. (Deprecated key: "contents".)
     "metadata": Dict,        # Optional. Key-value pairs for filtering.
 }
 ```
 
-`contents` accepts a `str` or `bytes`, and the value must be valid UTF-8 — strings pass through, bytes are sent as their UTF-8 text. Non-UTF-8 bytes or strings with lone surrogates are rejected with `ValidationError` before the request is sent. [`get()`](./get) returns `contents` as that same UTF-8 `str`.
+`document` accepts a `str` or `bytes`, and the value must be valid UTF-8 — strings pass through, bytes are sent as their UTF-8 text. Non-UTF-8 bytes or strings with lone surrogates are rejected with `ValidationError` before the request is sent. [`get()`](./get) returns `document` as that same UTF-8 `str`.
 
 <Note>`datetime` and `date` objects in `metadata` are converted to integer epoch milliseconds before being sent (naive datetimes are treated as UTC; sub-millisecond precision is truncated). Values read back with `get()` come back as the same integer, not a `datetime`. The same conversion runs on filter dicts passed to `query()` / `query_binary()` / `query_metadata()`, so a `{"created": {"$gte": datetime(...)}}` predicate works directly. See [Dates](../types#dates).</Note>
 
@@ -44,9 +46,9 @@ Each dict can contain:
 | `ids` | `List[str]` | - | Unique identifier for each vector. |
 | `vectors` | `np.ndarray` (shape `(n, dim)`) | - | Vector data. Sent as binary through [`upsert_binary()`](./upsert-binary). |
 
-Shape 2 can't attach metadata or contents. To send them with parallel arrays, call [`upsert_binary()`](./upsert-binary) directly.
+Shape 2 can't attach metadata or documents. To send them with parallel arrays, call [`upsert_binary()`](./upsert-binary) directly.
 
-<Warning>Don't upsert vectors containing `NaN` or infinite values. The service stores them, and later `get` or `query` calls on that index that return vectors or distances fail with a `5xx` error. The SDK doesn't check for them.</Warning>
+<Warning>Don't upsert vectors containing `NaN` or infinite values. The service stores them, and later `get` or `query` calls on that collection that return vectors or distances fail with a `5xx` error. The SDK doesn't check for them.</Warning>
 
 ### Returns
 
@@ -56,11 +58,11 @@ Shape 2 can't attach metadata or contents. To send them with parallel arrays, ca
 
 <AccordionGroup>
     <Accordion title="cyborgdb.ValidationError">
-        - The arguments don't match either shape (also a `TypeError`), an item has no `id`, or the IDs and vectors differ in length. Raised before any request is sent.
+        - The arguments don't match either shape (also a `TypeError`), an item has no `id`, an item carries both `document` and the deprecated `contents` with different text, or the IDs and vectors differ in length. Raised before any request is sent.
         - The service rejects the items (HTTP `400`), for example a vector with the wrong dimension.
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError">
         The service returns `5xx`.
@@ -78,11 +80,11 @@ See [Errors](../errors) for the full hierarchy.
 
 ```python
 items = [
-    {"id": "doc1", "vector": [0.1, 0.2, 0.3, 0.4], "contents": "First document"},
+    {"id": "doc1", "vector": [0.1, 0.2, 0.3, 0.4], "document": "First document"},
     {"id": "doc2", "vector": [0.5, 0.6, 0.7, 0.8], "metadata": {"category": "news"}},
 ]
 
-index.upsert(items)
+collection.upsert(items)
 ```
 
 #### Parallel arrays
@@ -93,10 +95,10 @@ import numpy as np
 ids = ["vec1", "vec2", "vec3"]
 vectors = np.random.rand(3, 4).astype(np.float32)
 
-index.upsert(ids, vectors)
+collection.upsert(ids, vectors)
 ```
 
-#### Parallel arrays with metadata and contents
+#### Parallel arrays with metadata and documents
 
 ```python
 import numpy as np
@@ -104,20 +106,20 @@ import numpy as np
 ids = ["vec4", "vec5", "vec6"]
 vectors = np.random.rand(3, 4).astype(np.float32)
 metadata = [{"category": "news"}, {"category": "research"}, None]
-contents = ["Fourth body", "Fifth body", None]
+documents = ["Fourth body", "Fifth body", None]
 
-index.upsert_binary(ids, vectors, metadata=metadata, contents=contents)
+collection.upsert_binary(ids, vectors, metadata=metadata, documents=documents)
 ```
 
 #### Replace an existing item
 
 ```python
-index.upsert([{"id": "doc1", "vector": [0.1, 0.2, 0.3, 0.4], "metadata": {"version": 1}}])
+collection.upsert([{"id": "doc1", "vector": [0.1, 0.2, 0.3, 0.4], "metadata": {"version": 1}}])
 
-# Same ID: replaces the vector, contents, and metadata
-index.upsert([{"id": "doc1", "vector": [0.2, 0.3, 0.4, 0.5], "metadata": {"version": 2}}])
+# Same ID: replaces the vector, document, and metadata
+collection.upsert([{"id": "doc1", "vector": [0.2, 0.3, 0.4, 0.5], "metadata": {"version": 2}}])
 
-item = index.get(["doc1"], include=["metadata"])[0]
+item = collection.get(["doc1"], include=["metadata"])[0]
 print(item["metadata"])
 # Output: {'version': 2}
 ```

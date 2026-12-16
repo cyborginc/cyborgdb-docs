@@ -1,37 +1,39 @@
 ---
-title: "Create Index"
+title: "Create Collection"
 mode: "wide"
 noindex: true
 ---
 
-Creates a new encrypted index on the service and returns an `*EncryptedIndex` bound to it.
+Creates a new encrypted collection on the service and returns a `*Collection` bound to it.
 
 ```go
-func (c *Client) CreateIndex(ctx context.Context, params *CreateIndexParams) (*EncryptedIndex, error)
+func (c *Client) CreateCollection(ctx context.Context, params *CreateCollectionParams) (*Collection, error)
 ```
 
-<Note>There is one index type, configured with flat fields. The earlier `IndexIVFFlat`, `IndexIVFPQ`, and `IndexIVFSQ` helpers and the `IndexConfig` field no longer exist.</Note>
+<Note>v0.19 renames *index* to *collection*: this method is `CreateCollection` with `CreateCollectionParams`, whose fields are `CollectionName` / `EncryptionKey`. The deprecated spellings — `CreateIndex` with `CreateIndexParams` and its `IndexName` / `IndexKey` fields — still work (they send the same request) but are marked deprecated and will be removed.</Note>
+
+<Note>There is one collection type, configured with flat fields. The earlier `IndexIVFFlat`, `IndexIVFPQ`, and `IndexIVFSQ` helpers and the `IndexConfig` field no longer exist.</Note>
 
 ### Parameters
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `ctx` | `context.Context` | Context for cancellation and deadlines. |
-| `params` | `*CreateIndexParams` | Index settings. A `nil` pointer returns a `*ValidationError` wrapping `ErrNilParams`. |
+| `params` | `*CreateCollectionParams` | Collection settings. A `nil` pointer returns a `*ValidationError` wrapping `ErrNilParams`. |
 
-#### CreateIndexParams
+#### CreateCollectionParams
 
 Optional scalar fields are pointers: leave them `nil` to use the service default, or set them with the `cyborgdb.Int32`, `cyborgdb.String`, `cyborgdb.Float64`, and `cyborgdb.Bool` helpers.
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `IndexName` | `string` | - | Unique name for the index. |
-| `IndexKey` | `[]byte` | `nil` | 32-byte encryption key (SDK-supplied KEK). Set either `IndexKey` or `KmsName`, never both. |
+| `CollectionName` | `string` | - | Unique name for the collection. (Deprecated alias: `IndexName`, on `CreateIndexParams`.) |
+| `EncryptionKey` | `[]byte` | `nil` | 32-byte encryption key (SDK-supplied KEK). Set either `EncryptionKey` or `KmsName`, never both. (Deprecated alias: `IndexKey`, on `CreateIndexParams`.) |
 | `KmsName` | `*string` | `nil` | Name of a `kms.registry` entry in the service YAML. The service generates the KEK and wraps it with that provider; the SDK never sees the plaintext key. |
 | `Dimension` | `*int32` | `nil` | Vector dimensionality. When `nil`, the service detects it from the first upsert. |
 | `Metric` | `*string` | `nil` (service default: `"euclidean"`) | `"euclidean"`, `"squared_euclidean"`, or `"cosine"`. |
 | `EmbeddingModel` | `*string` | `nil` | Name of one of the service's built-in embedding models (listed by `GET /v1/embedding-models`), used for automatic embedding generation. When set, `Dimension` is taken from the model. |
-| `StoragePrecision` | `*string` | `nil` (service default: `"float32"`) | Storage format for the index's stored vector embeddings. See [Storage precision](#storage-precision). |
+| `StoragePrecision` | `*string` | `nil` (service default: `"float32"`) | Storage format for the collection's stored vector embeddings. See [Storage precision](#storage-precision). |
 | `MetadataSchema` | `map[string]MetadataFieldPolicy` | `nil` | Per-field metadata indexing policy. Fixed at creation and cannot be changed later. See [Metadata schema](#metadata-schema). |
 | `TextFields` | `[]string` | `nil` | Metadata fields to index for BM25 full-text search. Shorthand for `FullText: true` in `MetadataSchema`. Enables `Text` on [`Query`](../encrypted-index/query) and [`QueryMetadata`](../encrypted-index/query-metadata). |
 | `Bm25K1` | `*float64` | `nil` (service default: `1.2`) | BM25 term-frequency saturation, `>= 0`. Requires at least one full-text field. |
@@ -39,14 +41,14 @@ Optional scalar fields are pointers: leave them `nil` to use the service default
 
 ### Key management
 
-Set exactly one of `IndexKey` or `KmsName`. The service rejects both together with a `*ValidationError` (HTTP `400`), whatever the KMS provider.
+Set exactly one of `EncryptionKey` or `KmsName`. The service rejects both together with a `*ValidationError` (HTTP `400`), whatever the KMS provider.
 
-- **SDK-supplied KEK:** set `IndexKey`. Pass the same key again on every [`LoadIndex`](./load-index).
+- **SDK-supplied KEK:** set `EncryptionKey`. Pass the same key again on every [`LoadCollection`](./load-index).
 - **KMS-backed:** set `KmsName`. The service generates the key, wraps it with the named provider, and stores the wrapped key. Later calls pass a `nil` key.
 
 ### Storage precision
 
-`StoragePrecision` sets the format used to store the index's vector embeddings. Every value works with every metric.
+`StoragePrecision` sets the format used to store the collection's vector embeddings. Every value works with every metric.
 
 | Constant | Value | Bits per dimension |
 |----------|-------|--------------------|
@@ -73,7 +75,7 @@ The `tq*` values are TurboQuant tiers; lower tiers use less storage in exchange 
 
 #### Filters the index cannot answer
 
-The index can answer a filter when the field is filterable and, for `$regex` or `$contains`, the field also has `pattern` set. Any other filter is handled differently depending on the call:
+The metadata index can answer a filter when the field is filterable and, for `$regex` or `$contains`, the field also has `pattern` set. Any other filter is handled differently depending on the call:
 
 | Call | Filter the index can't answer |
 |------|-------------------------------|
@@ -93,17 +95,17 @@ The stored policy is returned by the [`MetadataSchema`](../getters#metadataschem
 
 ### Returns
 
-The `*EncryptedIndex` bound to the new index. For KMS-backed indexes it holds no plaintext key.
+The `*Collection` bound to the new collection. For KMS-backed collections it holds no plaintext key.
 
 ### Errors
 
 <AccordionGroup>
     <Accordion title="*ValidationError">
-        - Wraps `ErrNilParams`, `ErrMissingKeyOrKMS`, or `ErrInvalidKeyLength`. `params` is `nil`, neither `IndexKey` nor `KmsName` is set, or `IndexKey` isn't 32 bytes. Returned before any request is sent.
-        - The service rejects the request (HTTP `400`/`422`): the index name already exists, both `IndexKey` and `KmsName` are set, the `KmsName` slot is unknown, `StoragePrecision` isn't one of the six values, or `MetadataSchema` combines settings that aren't allowed.
+        - Wraps `ErrNilParams`, `ErrMissingKeyOrKMS`, or `ErrInvalidKeyLength`. `params` is `nil`, neither `EncryptionKey` nor `KmsName` is set, or `EncryptionKey` isn't 32 bytes. Returned before any request is sent.
+        - The service rejects the request (HTTP `400`/`422`): the collection name already exists, both `EncryptionKey` and `KmsName` are set, the `KmsName` slot is unknown, `StoragePrecision` isn't one of the six values, or `MetadataSchema` combines settings that aren't allowed.
     </Accordion>
     <Accordion title="*AuthenticationError">
-        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: creating an index requires the root key (HTTP `403`).
+        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: creating a collection requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="*ServiceError">
         The service returns `5xx`, including KMS wrap failures (`502`).
@@ -142,19 +144,19 @@ func main() {
     }
 
     // The dimension is detected from the first upsert
-    index, err := client.CreateIndex(context.Background(), &cyborgdb.CreateIndexParams{
-        IndexName: "documents",
-        IndexKey:  key,
+    collection, err := client.CreateCollection(context.Background(), &cyborgdb.CreateCollectionParams{
+        CollectionName: "documents",
+        EncryptionKey:  key,
     })
     if err != nil {
         log.Fatal(err)
     }
-    fmt.Println(index.GetIndexName())
+    fmt.Println(collection.GetCollectionName())
     // Output: documents
 }
 ```
 
-<Note>Store the key securely: it is needed to load the index again. See [Generate Key](./generate-key).</Note>
+<Note>Store the key securely: it is needed to load the collection again. See [Generate Key](./generate-key).</Note>
 
 #### Explicit dimension and metric
 
@@ -162,35 +164,35 @@ func main() {
 dimension := int32(384)
 metric := "cosine"
 
-index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-    IndexName: "documents-384",
-    IndexKey:  key,
-    Dimension: &dimension,
-    Metric:    &metric,
+collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+    CollectionName: "documents-384",
+    EncryptionKey:  key,
+    Dimension:      &dimension,
+    Metric:         &metric,
 })
 if err != nil {
     log.Fatal(err)
 }
-_ = index
+_ = collection
 ```
 
-#### KMS-backed index
+#### KMS-backed collection
 
 ```go
 // The service generates the key and wraps it with the "prod-aws" registry slot.
 kmsName := "prod-aws"
 dimension := int32(384)
 
-index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-    IndexName: "kms-documents",
-    KmsName:   &kmsName,
-    Dimension: &dimension,
+collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+    CollectionName: "kms-documents",
+    KmsName:        &kmsName,
+    Dimension:      &dimension,
 })
 if err != nil {
     log.Fatal(err)
 }
-_ = index
-// Later calls, including LoadIndex, pass a nil key.
+_ = collection
+// Later calls, including LoadCollection, pass a nil key.
 ```
 
 #### Automatic embeddings
@@ -199,15 +201,15 @@ _ = index
 // The dimension is taken from the embedding model
 model := "all-MiniLM-L6-v2"
 
-index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-    IndexName:      "semantic-docs",
-    IndexKey:       key,
+collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+    CollectionName: "semantic-docs",
+    EncryptionKey:  key,
     EmbeddingModel: &model,
 })
 if err != nil {
     log.Fatal(err)
 }
-_ = index
+_ = collection
 ```
 
 See [Auto-Generate Embeddings](../../guides/data-operations/add-items#automatic-embedding-generation).
@@ -218,25 +220,25 @@ See [Auto-Generate Embeddings](../../guides/data-operations/add-items#automatic-
 dimension := int32(768)
 precision := cyborgdb.StoragePrecisionTQ8
 
-index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-    IndexName:        "compact-docs",
-    IndexKey:         key,
+collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+    CollectionName:   "compact-docs",
+    EncryptionKey:    key,
     Dimension:        &dimension,
     StoragePrecision: &precision,
 })
 if err != nil {
     log.Fatal(err)
 }
-_ = index
+_ = collection
 ```
 
 #### Per-field metadata policy
 
 ```go
-index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-    IndexName: "docs-index",
-    IndexKey:  key,
-    Dimension: cyborgdb.Int32(4),
+collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+    CollectionName: "docs-collection",
+    EncryptionKey:  key,
+    Dimension:      cyborgdb.Int32(4),
     MetadataSchema: map[string]cyborgdb.MetadataFieldPolicy{
         "title":         {Filterable: cyborgdb.Bool(true), Pattern: cyborgdb.Bool(true)},
         "internal_blob": {Filterable: cyborgdb.Bool(false)},
@@ -246,7 +248,7 @@ if err != nil {
     log.Fatal(err)
 }
 
-err = index.Upsert(ctx, cyborgdb.VectorItems{
+err = collection.Upsert(ctx, cyborgdb.VectorItems{
     {Id: "doc1", Vector: []float32{0.1, 0.2, 0.3, 0.4}, Metadata: map[string]interface{}{"title": "intro to encryption"}},
     {Id: "doc2", Vector: []float32{0.5, 0.6, 0.7, 0.8}, Metadata: map[string]interface{}{"title": "advanced setup"}},
 })
@@ -255,7 +257,7 @@ if err != nil {
 }
 
 // $regex resolves from the index because "title" has Pattern set
-res, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+res, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters: map[string]interface{}{"title": map[string]interface{}{"$regex": "^intro"}},
 })
 if err != nil {
@@ -270,17 +272,17 @@ fmt.Println(res.Ids)
 ```go
 dimension := int32(4)
 
-index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-    IndexName:  "articles",
-    IndexKey:   key,
-    Dimension:  &dimension,
-    TextFields: []string{"body"},
+collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+    CollectionName: "articles",
+    EncryptionKey:  key,
+    Dimension:      &dimension,
+    TextFields:     []string{"body"},
 })
 if err != nil {
     log.Fatal(err)
 }
 
-bm25, err := index.BM25(ctx)
+bm25, err := collection.BM25(ctx)
 if err != nil {
     log.Fatal(err)
 }

@@ -4,10 +4,10 @@ mode: "wide"
 noindex: true
 ---
 
-Permanently removes items from the index by ID, along with their contents and metadata.
+Permanently removes items from the collection by ID, along with their documents and metadata.
 
 ```python
-index.delete(ids)
+collection.delete(ids)
 ```
 
 ### Parameters
@@ -27,7 +27,7 @@ index.delete(ids)
         The service rejects the request (HTTP `422`), for example when `ids` isn't a list of strings.
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.
@@ -39,7 +39,7 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```python
-index.delete(["doc1", "doc2"])
-print(index.list_ids())
+collection.delete(["doc1", "doc2"])
+print(collection.list_ids())
 # Output: ['doc3']
 ```

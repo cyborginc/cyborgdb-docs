@@ -4,11 +4,13 @@ mode: "wide"
 noindex: true
 ---
 
-Retrieves items from the index by ID, with the fields you choose.
+Retrieves items from the collection by ID, with the fields you choose.
 
 ```go
-func (e *EncryptedIndex) Get(ctx context.Context, ids []string, include []string) (*GetResponse, error)
+func (e *Collection) Get(ctx context.Context, ids []string, include []string) (*GetResponse, error)
 ```
+
+<Note>v0.19 renames an item's text from *contents* to *document*: the include value is `"document"` and the result method is `GetDocument()`. The deprecated include value `"contents"` is still accepted — the SDK sends it as `"document"` — but will be removed.</Note>
 
 ### Parameters
 
@@ -16,7 +18,7 @@ func (e *EncryptedIndex) Get(ctx context.Context, ids []string, include []string
 |-----------|------|-------------|
 | `ctx` | `context.Context` | Context for cancellation and deadlines. |
 | `ids` | `[]string` | IDs of the items to retrieve. |
-| `include` | `[]string` | Fields to return besides the ID. `nil` uses the service default, `{"vector", "contents", "metadata"}`. |
+| `include` | `[]string` | Fields to return besides the ID: `"vector"`, `"document"`, `"metadata"`. `nil` returns all three; an empty, non-`nil` slice returns only IDs. (Deprecated alias: `"contents"`, sent as `"document"`.) |
 
 
 ### Returns
@@ -27,7 +29,7 @@ func (e *EncryptedIndex) Get(ctx context.Context, ids []string, include []string
 |----------------|-------------|
 | `Id string` | Always set. |
 | `Vector []float32` | When `"vector"` is in `include`. |
-| `GetContents() string` | When `"contents"` is in `include`. `""` if the item has no contents. |
+| `GetDocument() string` | When `"document"` is in `include`. `""` if the item has no document. |
 | `Metadata map[string]interface{}` | When `"metadata"` is in `include`. Numbers decode as `float64`. |
 
 ### Errors
@@ -46,13 +48,13 @@ See [Errors](../errors).
 ### Example Usage
 
 ```go
-res, err := index.Get(ctx, []string{"doc1", "doc2", "missing-id"}, []string{"contents", "metadata"})
+res, err := collection.Get(ctx, []string{"doc1", "doc2", "missing-id"}, []string{"document", "metadata"})
 if err != nil {
     log.Fatal(err)
 }
 
 for _, item := range res.Results {
-    fmt.Printf("%s %q %v\n", item.Id, item.GetContents(), item.Metadata)
+    fmt.Printf("%s %q %v\n", item.Id, item.GetDocument(), item.Metadata)
 }
 // Output:
 // doc1 "First document" map[]

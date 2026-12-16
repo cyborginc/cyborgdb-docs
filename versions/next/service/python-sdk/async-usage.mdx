@@ -5,7 +5,9 @@ mode: "wide"
 noindex: true
 ---
 
-`AsyncClient` and `AsyncEncryptedIndex` are native asyncio counterparts of [`Client`](./client/client) and `EncryptedIndex`, backed by `httpx`. Every method that talks to the service has the same name, parameters and return value as the sync version — it is awaited instead of called.
+`AsyncClient` and `AsyncCollection` are native asyncio counterparts of [`Client`](./client/client) and `Collection`, backed by `httpx`. Every method that talks to the service has the same name, parameters and return value as the sync version — it is awaited instead of called.
+
+<Note>v0.19 renames *index* to *collection*: the async handle class is `AsyncCollection`, with the same renamed methods as the sync surface (`create_collection()`, `load_collection()`, `list_collections()`, `delete_collection()`, `collection_name`). The deprecated spellings — including the class name `AsyncEncryptedIndex` — still work but emit a `DeprecationWarning` and will be removed.</Note>
 
 ## Constructor
 
@@ -29,43 +31,45 @@ from cyborgdb import AsyncClient
 
 async def main():
     async with AsyncClient("http://localhost:8000", api_key=api_key) as client:
-        index = await client.load_index(index_name="my-index", index_key=index_key)
+        collection = await client.load_collection(
+            collection_name="my-collection", encryption_key=encryption_key
+        )
 
-        results = await index.query(query_vectors=np.random.rand(128), top_k=5)
+        results = await collection.query(query_vectors=np.random.rand(128), top_k=5)
         for r in results:
             print(f"ID: {r['id']}, Distance: {r['distance']:.4f}")
 
         # Independent calls run concurrently on one connection pool.
         batches = await asyncio.gather(
-            index.query(query_vectors=np.random.rand(128), top_k=5),
-            index.query(query_vectors=np.random.rand(128), top_k=5),
+            collection.query(query_vectors=np.random.rand(128), top_k=5),
+            collection.query(query_vectors=np.random.rand(128), top_k=5),
         )
 
 
 asyncio.run(main())
 ```
 
-Index handles share the client's connection pool — close the client once when you are done with all of its indexes, not per-index. See [`examples/fastapi_example.py`](https://github.com/cyborginc/cyborgdb-py/blob/main/examples/fastapi_example.py) for opening a client and index in a FastAPI lifespan.
+Collection handles share the client's connection pool — close the client once when you are done with all of its collections, not per-collection. See [`examples/fastapi_example.py`](https://github.com/cyborginc/cyborgdb-py/blob/main/examples/fastapi_example.py) for opening a client and collection in a FastAPI lifespan.
 
 ## Properties become methods
 
-The describe-backed attributes that are properties on `EncryptedIndex` are **async methods** on `AsyncEncryptedIndex`, because a property cannot be awaited. `index_name` needs no request and stays a property.
+The describe-backed attributes that are properties on `Collection` are **async methods** on `AsyncCollection`, because a property cannot be awaited. `collection_name` needs no request and stays a property.
 
 ```python
-# Sync (EncryptedIndex)
-index.dimension             # property
-index.metric                # property
-index.n_lists               # property
-index.metadata_schema       # property
-index.bm25                  # property
-index.index_name            # property
+# Sync (Collection)
+collection.dimension             # property
+collection.metric                # property
+collection.n_lists               # property
+collection.metadata_schema       # property
+collection.bm25                  # property
+collection.collection_name       # property
 
-# Async (AsyncEncryptedIndex)
-await index.dimension()     # method; same for metric, n_lists,
-                            # metadata_schema and bm25
-index.index_name            # plain property on both
+# Async (AsyncCollection)
+await collection.dimension()     # method; same for metric, n_lists,
+                                 # metadata_schema and bm25
+collection.collection_name       # plain property on both
 ```
 
 ## Methods
 
-Every service-backed method on `Client` and `EncryptedIndex` has an awaited counterpart on `AsyncClient` and `AsyncEncryptedIndex` with the same name, parameters and return value. See the [sync client](./client/client) and encrypted-index pages for signatures.
+Every service-backed method on `Client` and `Collection` has an awaited counterpart on `AsyncClient` and `AsyncCollection` with the same name, parameters and return value. See the [sync client](./client/client) and encrypted-index pages for signatures.

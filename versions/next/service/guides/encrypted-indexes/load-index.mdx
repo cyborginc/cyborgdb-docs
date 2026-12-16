@@ -1,13 +1,13 @@
 ---
-title: "Load an Existing Encrypted Index"
-sidebarTitle: "Load Existing Index"
+title: "Load an Existing Encrypted Collection"
+sidebarTitle: "Load Existing Collection"
 mode: "wide"
 noindex: true
 ---
 
-If you've previously created an encrypted index, you can connect to it to add, query or delete data from it. You will need to know the index's name as well as its key to do so:
+If you've previously created an encrypted collection, you can connect to it to add, query or delete data from it. You will need to know the collection's name as well as its encryption key to do so:
 
-<Note>This is only applicable to the CyborgDB SDKs. The REST API is stateless, so you don't need to load indexes explicitly.</Note>
+<Note>This is only applicable to the CyborgDB SDKs. The REST API is stateless, so you don't need to load collections explicitly.</Note>
 
 <CodeGroup>
 ```python Python SDK icon="python"
@@ -19,13 +19,13 @@ client = Client(
     api_key='your-api-key'
 )
 
-# Provide the same index key used when creating the index
-index_key = your_existing_32_byte_key
+# Provide the same encryption key used when creating the collection
+encryption_key = your_existing_32_byte_key
 
-# Connect to existing index
-index = client.load_index(
-    index_name="my_index", 
-    index_key=index_key
+# Connect to existing collection
+collection = client.load_collection(
+    collection_name="my_collection", 
+    encryption_key=encryption_key
 )
 ```
 
@@ -38,17 +38,17 @@ const client = new Client({
     apiKey: 'your-api-key' 
 });
 
-const indexKey = yourExisting32ByteKey;  // Must be the same key used originally
+const encryptionKey = yourExisting32ByteKey;  // Must be the same key used originally
 
-// Connect to existing index
-const index = await client.loadIndex({ 
-    indexName: "my_index", 
-    indexKey 
+// Connect to existing collection
+const collection = await client.loadCollection({ 
+    collectionName: "my_collection", 
+    encryptionKey 
 });
 ```
 
 ```typescript TypeScript SDK icon="code"
-import { Client, EncryptedIndex, LoadIndexParams } from 'cyborgdb';
+import { Client, Collection } from 'cyborgdb';
 
 // Create a client
 const client = new Client({ 
@@ -56,14 +56,13 @@ const client = new Client({
     apiKey: 'your-api-key' 
 });
 
-const indexKey: Uint8Array = yourExisting32ByteKey;  // Must be the same key used originally
+const encryptionKey: Uint8Array = yourExisting32ByteKey;  // Must be the same key used originally
 
-// Connect to existing index
-const params: LoadIndexParams = {
-    indexName: "my_index", 
-    indexKey 
-};
-const index: EncryptedIndex = await client.loadIndex(params);
+// Connect to existing collection
+const collection: Collection = await client.loadCollection({ 
+    collectionName: "my_collection", 
+    encryptionKey 
+});
 ```
 
 ```go Go SDK icon="golang"
@@ -83,17 +82,17 @@ func main() {
         log.Fatal(err)
     }
     
-    // Provide the same index key used when creating the index
-    indexKey := yourExisting32ByteKey // Must be the same key used originally
+    // Provide the same encryption key used when creating the collection
+    encryptionKey := yourExisting32ByteKey // Must be the same key used originally
     
-    // Connect to existing index
+    // Connect to existing collection
     ctx := context.Background()
-    index, err := client.LoadIndex(ctx, "my_index", indexKey)
+    collection, err := client.LoadCollection(ctx, "my_collection", encryptionKey)
     if err != nil {
         log.Fatal(err)
     }
     
-    log.Printf("Loaded index: %s", index.GetIndexName())
+    log.Printf("Loaded collection: %s", collection.GetCollectionName())
 }
 ```
 
@@ -102,12 +101,12 @@ func main() {
 # Simply use the collection_name and encryption_key in subsequent operations
 # (deprecated names index_name / index_key still accepted)
 
-# Example: Query an existing index directly
+# Example: Query an existing collection directly
 curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "query_vectors": [0.1, 0.2, 0.3, 0.4],
        "top_k": 5
@@ -115,32 +114,34 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
 ```
 </CodeGroup>
 
-This connects to an existing encrypted index on the service. For more details on index types and configurations, see [Configure an Encrypted Index](../advanced/configure-index).
+<Note>v0.19 renames *index* to *collection*: load with `load_collection()` / `loadCollection()` / `LoadCollection()` and the `collection_name` / `encryption_key` parameters. The deprecated spellings — `load_index()`, `index_name`, `index_key` — still work with a deprecation warning; pass either name, not both.</Note>
 
-<Warning>You must provide the exact same index key that was used when the index was originally created. The index continues to use its original configuration; you do not provide that configuration again when loading it. 
+This connects to an existing encrypted collection on the service. For more details on configuration, see [Configure an Encrypted Collection](../advanced/configure-index).
+
+<Warning>You must provide the exact same encryption key that was used when the collection was originally created. The collection continues to use its original configuration; you do not provide that configuration again when loading it. 
 For production use, we recommend that you use an HSM or KMS solution for key management.
 For more details, see [Managing Encryption Keys](../advanced/managing-keys).</Warning>
 
-## Index Caching
+## Collection Caching
 
-Index caching is handled automatically by the CyborgDB service. The service optimizes performance through:
+Collection caching is handled automatically by the CyborgDB service. The service optimizes performance through:
 
-- **Automatic Caching**: Frequently accessed indexes are cached automatically
-- **Smart Eviction**: Least recently used indexes are evicted when memory is needed  
+- **Automatic Caching**: Frequently accessed collections are cached automatically
+- **Smart Eviction**: Least recently used collections are evicted when memory is needed  
 - **Server-Side Optimization**: No client-side cache configuration required
 
 ## API Reference
 
-For more information on loading an encrypted index, refer to the API reference:
+For more information on loading an encrypted collection, refer to the API reference:
 
 <CardGroup cols={3}>
     <Card title="Python SDK Reference" href="../../python-sdk/client/load-index" icon="python">
-        API reference for `load_index()` in Python
+        API reference for `load_collection()` in Python
     </Card>
     <Card title="JS/TS SDK Reference" href="../../js-ts-sdk/client/load-index" icon="js">
-        API reference for `loadIndex()` in JavaScript/TypeScript
+        API reference for `loadCollection()` in JavaScript/TypeScript
     </Card>
     <Card title="Go SDK Reference" href="../../go-sdk/client/load-index" icon="golang">
-        API reference for `LoadIndex()` in Go
+        API reference for `LoadCollection()` in Go
     </Card>
 </CardGroup>

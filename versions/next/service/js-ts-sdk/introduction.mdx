@@ -1,14 +1,16 @@
 ---
 title: "CyborgDB - JavaScript/TypeScript SDK Reference"
 sidebarTitle: "JS/TS SDK Introduction"
-description: "`v0.18.x`"
+description: "`v0.19.x`"
 mode: "wide"
 noindex: true
 ---
 
-The **CyborgDB** JavaScript/TypeScript SDK is a client for the CyborgDB service. It creates encrypted indexes, upserts and retrieves vectors, runs vector, hybrid (BM25 + vector), and metadata-only queries, and manages per-index users. It ships TypeScript types and runs on Node.js 18+, Bun, Deno, modern browsers, Vercel Edge Runtime, and Cloudflare Workers.
+The **CyborgDB** JavaScript/TypeScript SDK is a client for the CyborgDB service. It creates encrypted collections, upserts and retrieves vectors, runs vector, hybrid (BM25 + vector), and metadata-only queries, and manages per-collection users. It ships TypeScript types and runs on Node.js 18+, Bun, Deno, modern browsers, Vercel Edge Runtime, and Cloudflare Workers.
 
 The package is available on [npm](https://www.npmjs.com/package/cyborgdb) and the source code is on [GitHub](https://github.com/cyborginc/cyborgdb-js).
+
+<Note>v0.19 renames *index* to *collection* across the SDK: `Collection` replaces `EncryptedIndex`, `createCollection()` / `loadCollection()` / `listCollections()` replace `createIndex()` / `loadIndex()` / `listIndexes()`, `encryptionKey` replaces `indexKey`, and `document` replaces `contents`. Every old name still works but logs a one-time deprecation warning (a `DeprecationWarning` via `process.emitWarning` on Node, `console.warn` elsewhere) and will be removed in a future release. Passing an old and a new name at once throws `CyborgDBValidationError`.</Note>
 
 ## Installation
 

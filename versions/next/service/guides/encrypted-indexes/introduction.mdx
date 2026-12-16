@@ -1,15 +1,15 @@
 ---
-title: "Introduction to Encrypted Indexes"
+title: "Introduction to Encrypted Collections"
 sidebarTitle: "Introduction"
 mode: "wide"
 noindex: true
 ---
 
-Encrypted Indexes are the main organizational unit of CyborgDB. One encrypted index is secured with one index key, which provides useful segmentation:
+Encrypted Collections are the main organizational unit of CyborgDB. One encrypted collection is secured with one encryption key, which provides useful segmentation:
 
-- **Cryptographic isolation**: each index is isolated via encryption keys, making it impossible to query/view the contents of an index without proper access/authorization.
+- **Cryptographic isolation**: each collection is isolated via encryption keys, making it impossible to query/view the contents of a collection without proper access/authorization.
 - **Multi-tenancy**: this separation makes it easy to separate data scopes (e.g., tenants) in a robust and secure manner.
 
-One client can manage an arbitrary number of indexes, and an index can contain an arbitrary amount of items/vectors. All contents of the index are end-to-end encrypted, meaning that they remain encrypted throughout their lifecycle (at-rest and in-use).
+One client can manage an arbitrary number of collections, and a collection can contain an arbitrary amount of items/vectors. All contents of the collection are end-to-end encrypted, meaning that they remain encrypted throughout their lifecycle (at-rest and in-use).
 
-<Note>In the v0.19 REST API this resource is called a **collection**: the endpoints live under `/v1/collections/…` and requests use `collection_name` and `encryption_key`. The old paths and field names (`/v1/indexes/…`, `index_name`, `index_key`) are deprecated but still accepted. See the [REST API introduction](../../rest-api/introduction) for details.</Note>
+<Note>v0.19 renames this resource from *encrypted index* to **collection** across the REST API and the SDKs: endpoints live under `/v1/collections/…`, requests use `collection_name` and `encryption_key`, and the SDK classes and methods use *collection* names (`Collection`, `create_collection()`, etc.). The old spellings (`/v1/indexes/…`, `index_name`, `index_key`, `create_index()`) are deprecated but still accepted, with a deprecation warning. See the [REST API introduction](../../rest-api/introduction) for details.</Note>

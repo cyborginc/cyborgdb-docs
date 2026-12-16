@@ -1,13 +1,13 @@
 ---
-title: "Delete an Encrypted Index"
-sidebarTitle: "Delete Index"
+title: "Delete an Encrypted Collection"
+sidebarTitle: "Delete Collection"
 mode: "wide"
 noindex: true
 ---
 
 <Warning>This action is irreversible. Proceed with caution.</Warning>
 
-To delete an existing encrypted index, you can connect to it and then call the `delete_index()` method.
+To delete an existing encrypted collection, you can connect to it and then call the `delete_collection()` method.
 
 <CodeGroup>
 ```python Python SDK icon="python"
@@ -19,17 +19,17 @@ client = Client(
     api_key='your-api-key'
 )
 
-# Provide the same index key and config used when creating the index
-index_key = your_existing_32_byte_key  # Must be the same key used originally
+# Provide the same encryption key used when creating the collection
+encryption_key = your_existing_32_byte_key  # Must be the same key used originally
 
-# Connect to the existing index
-index = client.load_index(
-    index_name="my_index", 
-    index_key=index_key
+# Connect to the existing collection
+collection = client.load_collection(
+    collection_name="my_collection", 
+    encryption_key=encryption_key
 )
 
-# Delete the index
-index.delete_index()
+# Delete the collection
+collection.delete_collection()
 ```
 
 ```javascript JavaScript SDK icon="js"
@@ -41,17 +41,17 @@ const client = new Client({
     apiKey: 'your-api-key' 
 });
 
-// Provide the same index key and config used when creating the index
-const indexKey = yourExisting32ByteKey;  // Must be the same key used originally
+// Provide the same encryption key used when creating the collection
+const encryptionKey = yourExisting32ByteKey;  // Must be the same key used originally
 
-// Connect to the existing index
-const index = await client.loadIndex({ 
-    indexName: "my_index", 
-    indexKey
+// Connect to the existing collection
+const collection = await client.loadCollection({ 
+    collectionName: "my_collection", 
+    encryptionKey
 });
 
-// Delete the index
-await index.deleteIndex();
+// Delete the collection
+await collection.deleteCollection();
 ```
 
 ```typescript TypeScript SDK icon="code"
@@ -63,17 +63,17 @@ const client = new Client({
     apiKey: 'your-api-key' 
 });
 
-// Provide the same index key and config used when creating the index
-const indexKey = yourExisting32ByteKey;  // Must be the same key used originally
+// Provide the same encryption key used when creating the collection
+const encryptionKey = yourExisting32ByteKey;  // Must be the same key used originally
 
-// Connect to the existing index
-const index = await client.loadIndex({ 
-    indexName: "my_index", 
-    indexKey
+// Connect to the existing collection
+const collection = await client.loadCollection({ 
+    collectionName: "my_collection", 
+    encryptionKey
 });
 
-// Delete the index
-await index.deleteIndex();
+// Delete the collection
+await collection.deleteCollection();
 ```
 
 ```go Go SDK icon="golang"
@@ -92,17 +92,17 @@ if err != nil {
     log.Fatal(err)
 }
 
-// Provide the same index key used when creating the index
-indexKey := []byte("your-existing-32-byte-key") // Must be the same key used originally
+// Provide the same encryption key used when creating the collection
+encryptionKey := []byte("your-existing-32-byte-key") // Must be the same key used originally
 
-// Connect to the existing index
-index, err := client.LoadIndex(context.Background(), "my_index", indexKey)
+// Connect to the existing collection
+collection, err := client.LoadCollection(context.Background(), "my_collection", encryptionKey)
 if err != nil {
     log.Fatal(err)
 }
 
-// Delete the index
-err = index.DeleteIndex(context.Background())
+// Delete the collection
+err = collection.DeleteCollection(context.Background())
 if err != nil {
     log.Fatal(err)
 }
@@ -113,28 +113,30 @@ curl -X POST "http://localhost:8000/v1/collections/delete" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here"
      }'
 # Deprecated: POST /v1/indexes/delete with index_name / index_key still works
 ```
 </CodeGroup>
 
+<Note>v0.19 renames *index* to *collection*: the method is `delete_collection()` / `deleteCollection()` / `DeleteCollection()`. The deprecated `delete_index()` spellings still work with a deprecation warning.</Note>
+
 ## API Reference
 
-For more information on deleting an encrypted index, refer to the API reference:
+For more information on deleting an encrypted collection, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/encrypted-index/delete-index" icon="rectangle-terminal">
         REST API reference for `/v1/collections/delete`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/encrypted-index/delete-index" icon="python">
-        API reference for `delete_index()` in Python
+        API reference for `delete_collection()` in Python
     </Card>
     <Card title="JS/TS SDK Reference" href="../../js-ts-sdk/encrypted-index/delete-index" icon="js">
-        API reference for `deleteIndex()` in JavaScript/TypeScript
+        API reference for `deleteCollection()` in JavaScript/TypeScript
     </Card>
     <Card title="Go SDK Reference" href="../../go-sdk/encrypted-index/delete-index" icon="golang">
-        API reference for `DeleteIndex()` in Go
+        API reference for `DeleteCollection()` in Go
     </Card>
 </CardGroup>

@@ -4,7 +4,7 @@ mode: "wide"
 noindex: true
 ---
 
-Permanently removes items from the index by ID, along with their contents and metadata.
+Permanently removes items from the collection by ID, along with their documents and metadata.
 
 ```typescript
 async delete({ ids: string[] }): Promise<DeleteResponse>
@@ -27,7 +27,7 @@ async delete({ ids: string[] }): Promise<DeleteResponse>
         The service rejects the request (HTTP `422`), for example when `ids` isn't an array of strings.
     </Accordion>
     <Accordion title="CyborgDBAuthenticationError">
-        The `indexKey` or `apiKey` is invalid, or a read-only user key is used (HTTP `401`/`403`).
+        The `encryptionKey` or `apiKey` is invalid, or a read-only user key is used (HTTP `401`/`403`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.
@@ -39,10 +39,10 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```typescript
-const result = await index.delete({ ids: ['doc1', 'doc2'] });
+const result = await collection.delete({ ids: ['doc1', 'doc2'] });
 console.log(result);
 // Output: { status: 'success', message: 'Deleted 2 vectors' }
 
-console.log((await index.listIds()).ids);
+console.log((await collection.listIds()).ids);
 // Output: [ 'doc3' ]
 ```

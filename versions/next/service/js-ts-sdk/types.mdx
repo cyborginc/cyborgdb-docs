@@ -3,9 +3,11 @@ title: "Types"
 noindex: true
 ---
 
-## Index configuration
+<Note>v0.19 renames *index* to *collection* and *contents* to *document* across the exported types: `CreateCollectionRequest`, `CollectionOperationRequest`, `CollectionDescription`, and the `VectorItem.document` field replace `CreateIndexRequest`, `IndexOperationRequest`, `IndexDescription`, and `VectorItem.contents`. The old type names stay exported as deprecated aliases so existing code keeps compiling.</Note>
 
-These fields of [`client.createIndex()`](./client/create-index) configure the index. There is no `indexConfig` argument and no `IndexIVFFlat` / `IndexIVFPQ` / `IndexIVFSQ` types.
+## Collection configuration
+
+These fields of [`client.createCollection()`](./client/create-index) configure the collection. There is no `indexConfig` argument and no `IndexIVFFlat` / `IndexIVFPQ` / `IndexIVFSQ` types.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -32,10 +34,10 @@ interface MetadataFieldPolicy {
 
 | Parameter | Type | Notes |
 |-----------|------|-------|
-| `indexKey` | `Uint8Array` | 32-byte key for the SDK-supplied-key path. Pass it again on every `loadIndex()`. The SDK sends it to the service as hex. |
-| `kmsName` | `string` | Name of a `kms.registry` entry in the service YAML. The service generates and wraps the key; later calls omit `indexKey`. |
+| `encryptionKey` | `Uint8Array` | 32-byte key for the SDK-supplied-key path. Pass it again on every `loadCollection()`. The SDK sends it to the service as hex. (Deprecated alias: `indexKey`.) |
+| `kmsName` | `string` | Name of a `kms.registry` entry in the service YAML. The service generates and wraps the key; later calls omit `encryptionKey`. |
 
-Pass exactly one of the two to `createIndex()`; passing both throws `CyborgDBValidationError`.
+Pass exactly one of the two to `createCollection()`; passing both throws `CyborgDBValidationError`.
 
 ## VectorItem
 
@@ -46,8 +48,8 @@ import type { VectorItem } from 'cyborgdb';
 
 const item: VectorItem = {
     id: 'unique_identifier',          // Required
-    vector: [0.1, 0.2, 0.3, 0.4],     // Optional if the index has an embedding model
-    contents: 'text content',         // Optional: string or bytes
+    vector: [0.1, 0.2, 0.3, 0.4],     // Optional if the collection has an embedding model
+    document: 'text content',         // Optional: string or bytes (deprecated alias: contents)
     metadata: {                       // Optional
         category: 'research',
         author: 'Dr. Smith',
@@ -88,15 +90,50 @@ interface MetadataResult {
 }
 ```
 
-## BM25Config
+## CollectionDescription
 
-Returned by the [`bm25()`](./getters#bm25) getter:
+Returned by [`describe()`](./getters#describe). `IndexDescription` is its deprecated alias.
 
 ```typescript
-interface BM25Config {
+interface CollectionDescription {
+    collectionName: string;
+    indexName: string;       // Deprecated: same value as collectionName
+    indexType: string;       // e.g. 'disk_ivf'
+    dimension: number;       // 0 until the first upsert fixes it
+    metric: string;
+    storagePrecision: 'float32' | 'float16' | 'tq12' | 'tq8' | 'tq6' | 'tq4';
+    nLists: number;          // 1 until trained
+    trainingState: 'untrained' | 'training' | 'trained';
+    metadataSchema: { [field: string]: MetadataFieldPolicy };
+    bm25: BM25Description | null;
+    embeddingModel?: string; // Present only when the collection has one
+}
+```
+
+## BM25Description
+
+Returned by the [`bm25()`](./getters#bm25) getter, and carried on `CollectionDescription`:
+
+```typescript
+interface BM25Description {
     k1: number;
     b: number;
     analyzerVersion?: string | null;
+}
+```
+
+## TrainingStatus
+
+Returned by `client.getTrainingStatus()`:
+
+```typescript
+interface TrainingStatus {
+    trainingCollections: string[]; // Collections training now or queued to train
+    queuedCollections: string[];   // Collections queued to train
+    currentlyTraining: string;     // The collection training now, or '' when none is
+    workerRunning: boolean;
+    trainingIndexes: string[];     // Deprecated: same values as trainingCollections
+    queuedIndexes: string[];       // Deprecated: same values as queuedCollections
 }
 ```
 
@@ -107,11 +144,11 @@ interface BM25Config {
 | Field | `get()` | `query()` |
 |-------|---------|-----------|
 | `vector` | Yes (default) | Not returned |
-| `contents` | Yes (default) | Not returned |
+| `document` (deprecated alias: `contents`) | Yes (default) | Not returned |
 | `metadata` | Yes (default) | Yes |
 | `distance` | - | Yes |
 
-`get()` defaults to `['vector', 'contents', 'metadata']`; `query()` defaults to `[]`, which returns only `id`.
+`get()` defaults to `['vector', 'document', 'metadata']`; `query()` defaults to `[]`, which returns only `id`.
 
 ## Metadata filtering
 
@@ -135,7 +172,7 @@ interface BM25Config {
 | `$nor` | No sub-filter matches | `{ $nor: [{ status: 'draft' }, { status: 'deleted' }] }` |
 | `$not` | The sub-filter doesn't match. Takes one filter object, at the top level. | `{ $not: { price: { $gt: 100 } } }` |
 
-`$gt`, `$gte`, `$lt`, and `$lte` require a number; any other value throws `CyborgDBValidationError`. `$not` can't be nested inside a field (`{ price: { $not: ... } }` is rejected); wrap the whole condition instead. `$regex` and `$contains` resolve from the index only on fields created with `pattern: true`: `query()` falls back to a slower post-filter otherwise, and `queryMetadata()` rejects the filter.
+`$gt`, `$gte`, `$lt`, and `$lte` require a number or a `Date`; any other value throws `CyborgDBValidationError`. `$not` can't be nested inside a field (`{ price: { $not: ... } }` is rejected); wrap the whole condition instead. `$regex` and `$contains` resolve from the index only on fields created with `pattern: true`: `query()` falls back to a slower post-filter otherwise, and `queryMetadata()` rejects the filter.
 
 ### Examples
 
@@ -160,15 +197,15 @@ const complexFilter: FilterExpression = {
 
 ### Dates
 
-CyborgDB has no date type. Dates are stored as integer milliseconds since the Unix epoch (UTC), so range operators work on them. The SDK accepts `Date` objects in `upsert()` metadata and in `query()`, `queryBinary()`, and `queryMetadata()` filter operands — including nested in objects and arrays, and inside operators like `$gte`, `$lt`, `$in`, and `$nin` — and converts each one to its epoch-millisecond integer before the request is sent. ISO strings in metadata are stored as strings; only actual `Date` instances are converted. An invalid `Date` (`new Date(NaN)`) throws `CyborgDBValidationError`.
+CyborgDB has no date type. Dates are stored as integer milliseconds since the Unix epoch (UTC), so range operators work on them. The SDK accepts `Date` objects in `upsert()` metadata and in `query()` and `queryMetadata()` filter operands — including nested in objects and arrays, and inside operators like `$gte`, `$lt`, `$in`, and `$nin` — and converts each one to its epoch-millisecond integer before the request is sent. ISO strings in metadata are stored as strings; only actual `Date` instances are converted. An invalid `Date` (`new Date(NaN)`) throws `CyborgDBValidationError`.
 
 ```typescript
-await index.upsert({
+await collection.upsert({
     items: [{ id: 'doc1', vector: [0.1, 0.2, 0.3, 0.4], metadata: { published: new Date('2026-01-15T00:00:00Z') } }],
 });
 
 // Everything published on or after 2026-01-01
-const results = await index.queryMetadata({
+const results = await collection.queryMetadata({
     filters: { published: { $gte: new Date('2026-01-01T00:00:00Z') } },
 });
 console.log(results);
@@ -178,7 +215,7 @@ console.log(results);
 Passing epoch milliseconds directly still works and is equivalent:
 
 ```typescript
-await index.upsert({
+await collection.upsert({
     items: [{ id: 'doc2', vector: [0.1, 0.2, 0.3, 0.4], metadata: { publishedMs: Date.UTC(2026, 0, 15) } }],
 });
 ```
@@ -186,7 +223,7 @@ await index.upsert({
 Values come back as numbers. Convert one back to a `Date` with:
 
 ```typescript
-const [item] = await index.get({ ids: ['doc1'], include: ['metadata'] });
+const [item] = await collection.get({ ids: ['doc1'], include: ['metadata'] });
 const published = new Date(Number(item.metadata?.published));
 console.log(published.toISOString());
 // Output: 2026-01-15T00:00:00.000Z
@@ -208,7 +245,7 @@ console.log(published.toISOString());
 | `DeleteResponse` | `status: string`, `message?: string` | [`delete()`](./encrypted-index/delete) |
 | `TrainResponse` | `status: string`, `message?: string` | [`train()`](./encrypted-index/train) |
 | `HealthResponse` | `status: string`, plus other string fields such as `api_version` and `version` | [`getHealth()`](./client/get-health) |
-| `GetResultItem` | `id: string`, `vector?: number[]`, `contents?: string`, `metadata?: VectorMetadata` | [`get()`](./encrypted-index/get) |
+| `GetResultItem` | `id: string`, `vector?: number[]`, `document?: string` (deprecated alias: `contents`), `metadata?: VectorMetadata` | [`get()`](./encrypted-index/get) |
 | `QueryResponse` | `results: QueryResultItem[] \| QueryResultItem[][]` | [`query()`](./encrypted-index/query) |
 
 Since v0.18, `UpsertResponse` and `DeleteResponse` no longer declare `upsertedCount` / `deletedCount`; those fields were never set. `message` reports how many IDs were sent, not how many existed: deleting an ID that doesn't exist still counts it.
@@ -228,18 +265,20 @@ type VectorMetadata = JsonObject;
 ### Filter types
 
 ```typescript
-type FilterExpression = { [key: string]: FilterValue | FilterOperator };
-type FilterValue = JsonPrimitive | JsonArray;
+type FilterExpression = {
+    [key: string]: FilterValue | FilterOperator | FilterExpression[];
+};
+type FilterValue = JsonPrimitive | JsonArray | Date;
 
 interface FilterOperator {
     $eq?: FilterValue;
     $ne?: FilterValue;
-    $gt?: number;
-    $gte?: number;
-    $lt?: number;
-    $lte?: number;
-    $in?: JsonArray;
-    $nin?: JsonArray;
+    $gt?: number | Date;
+    $gte?: number | Date;
+    $lt?: number | Date;
+    $lte?: number | Date;
+    $in?: FilterValue[];
+    $nin?: FilterValue[];
     $and?: FilterExpression[];
     $or?: FilterExpression[];
     $nor?: FilterExpression[];
@@ -254,7 +293,7 @@ interface FilterOperator {
 
 ### Request models
 
-The package also exports the generated request and response models `CreateIndexRequest`, `UpsertRequest`, `BatchQueryRequest`, `TrainRequest`, `GetRequest`, `DeleteRequest`, `IndexOperationRequest`, `GetResponseModel`, `ErrorResponseModel`, and `HTTPValidationError`. The SDK methods build these for you; you only need them to call the REST API directly.
+The package also exports the generated request and response models `CreateCollectionRequest`, `CollectionOperationRequest`, `UpsertRequest`, `TrainRequest`, `GetRequest`, `DeleteRequest`, `BM25Config`, `FieldError`, `GetResponseModel`, and `ErrorResponseModel`. The deprecated names `CreateIndexRequest`, `IndexOperationRequest`, and `BatchQueryRequest` stay exported as type aliases so code written against them keeps compiling — the aliases carry only the old names, not the old field names (the batch query shape is folded into the query request, whose `queryVectors` takes one vector or a list of them). The SDK methods build these for you; you only need them to call the REST API directly.
 
 ## Utility functions
 
@@ -274,4 +313,4 @@ console.log(isJsonValue({ tags: ['ai', 'ml'], score: 0.9 }), isJsonValue(circula
 // Output: true false
 ```
 
-`VERSION` is the SDK version string, e.g. `'0.18.0'`.
+`VERSION` is the SDK version string, e.g. `'0.19.0'`.

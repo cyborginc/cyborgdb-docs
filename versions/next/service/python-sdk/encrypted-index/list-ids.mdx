@@ -4,21 +4,21 @@ mode: "wide"
 noindex: true
 ---
 
-Returns every item ID in the index.
+Returns every item ID in the collection.
 
 ```python
-index.list_ids()
+collection.list_ids()
 ```
 
 ### Returns
 
-`List[str]`: all IDs in the index.
+`List[str]`: all IDs in the collection.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.
@@ -30,7 +30,7 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```python
-all_ids = index.list_ids()
+all_ids = collection.list_ids()
 print(len(all_ids))
 # Output: 3
 
@@ -39,5 +39,5 @@ print("doc1" in all_ids)
 
 # Fetch items in batches of 100
 for i in range(0, len(all_ids), 100):
-    items = index.get(all_ids[i:i + 100])
+    items = collection.get(all_ids[i:i + 100])
 ```

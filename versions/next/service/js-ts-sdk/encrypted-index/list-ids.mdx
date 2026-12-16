@@ -4,21 +4,23 @@ mode: "wide"
 noindex: true
 ---
 
-Returns every item ID in the index.
+Returns every item ID in the collection.
 
 ```typescript
-async listIds(): Promise<{ ids: string[]; count: number }>
+async listIds(): Promise<{ ids: string[] }>
 ```
 
 ### Returns
 
-`Promise<{ ids, count }>`: all IDs in the index and how many there are.
+`Promise<{ ids }>`: all IDs in the collection. Use `ids.length` for the count.
+
+<Note>In v0.19 the result no longer carries a separate `count` field; read `ids.length` instead.</Note>
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="CyborgDBAuthenticationError">
-        The `indexKey` or `apiKey` is invalid (HTTP `401`).
+        The `encryptionKey` or `apiKey` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.
@@ -30,8 +32,8 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```typescript
-const { ids, count } = await index.listIds();
-console.log(count);
+const { ids } = await collection.listIds();
+console.log(ids.length);
 // Output: 3
 
 console.log(ids.includes('doc1'));
@@ -39,6 +41,6 @@ console.log(ids.includes('doc1'));
 
 // Fetch items in batches of 100
 for (let i = 0; i < ids.length; i += 100) {
-    const items = await index.get({ ids: ids.slice(i, i + 100) });
+    const items = await collection.get({ ids: ids.slice(i, i + 100) });
 }
 ```

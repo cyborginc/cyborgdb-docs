@@ -29,13 +29,13 @@ func main() {
         log.Fatal(err)
     }
 
-    _, err = client.LoadIndex(context.Background(), "missing-index", key)
+    _, err = client.LoadCollection(context.Background(), "missing-collection", key)
 
     var notFound *cyborgdb.NotFoundError
     if errors.As(err, &notFound) {
         fmt.Println(notFound.StatusCode(), notFound.Detail())
     }
-    // Output: 404 No KMS envelope for index 'missing-index'
+    // Output: 404 No KMS envelope for collection 'missing-collection'
 }
 ```
 
@@ -44,15 +44,15 @@ func main() {
 | Type | Returned for | `Retryable()` |
 |------|--------------|---------------|
 | `*ValidationError` | HTTP `400` or `422`, and every argument check the SDK runs before sending (see [below](#errors-returned-before-a-request-is-sent)). | `false` |
-| `*AuthenticationError` | HTTP `401` or `403`: a missing or invalid `apiKey`, a non-root key used for a root-only operation, or an `indexKey` that doesn't match an index that has vectors and is already in the service's cache. Call `Kind()` to tell the cases apart — `KindUnauthenticated` (API key missing or rejected), `KindWrongKey` (the index key doesn't decrypt the index), `KindPermissionDenied`, or `KindQuotaExceeded`. | `false` |
-| `*NotFoundError` | HTTP `404`: the index or resource does not exist, or (in most cases) the `indexKey` doesn't match. | `false` |
+| `*AuthenticationError` | HTTP `401` or `403`: a missing or invalid `apiKey`, a non-root key used for a root-only operation, or an `encryptionKey` that doesn't match a collection that has vectors and is already in the service's cache. Call `Kind()` to tell the cases apart — `KindUnauthenticated` (API key missing or rejected), `KindWrongKey` (the encryption key doesn't decrypt the collection), `KindPermissionDenied`, or `KindQuotaExceeded`. | `false` |
+| `*NotFoundError` | HTTP `404`: the collection or resource does not exist, or (in most cases) the `encryptionKey` doesn't match. | `false` |
 | `*ConflictError` | HTTP `409`: the request conflicts with the current state on the server. | `false` |
 | `*RateLimitError` | HTTP `429`. The service does not rate-limit requests yet. | `true` |
 | `*ServiceError` | Any HTTP `5xx` response. | `true` |
 | `*TransportError` | No response arrived: DNS failure, refused connection, TLS failure, or timeout. | `true` |
 | `*APIError` | Any other status of `300` or above, such as `405` or `413`. | `false` |
 
-All eight implement `cyborgdb.Error`. A `2xx` response whose body can't be decoded returns the decoding error unchanged, not a typed error. Methods such as `CreateIndex` add context to the message (for example `failed to create index: ...`), so always match with `errors.As` or `errors.Is`, never by comparing the error directly.
+All eight implement `cyborgdb.Error`. A `2xx` response whose body can't be decoded returns the decoding error unchanged, not a typed error. Methods such as `CreateCollection` add context to the message (for example `failed to create collection: ...`), so always match with `errors.As` or `errors.Is`, never by comparing the error directly.
 
 ## The Error interface
 
@@ -70,7 +70,7 @@ All eight implement `cyborgdb.Error`. A `2xx` response whose body can't be decod
 `Unwrap` makes standard checks work through the chain, for example `errors.Is(err, context.DeadlineExceeded)` on a `*TransportError` caused by a context deadline.
 
 ```go
-_, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+_, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters: map[string]interface{}{"category": map[string]interface{}{"$regex": "^re"}},
 })
 
@@ -92,7 +92,7 @@ The SDK does not retry requests, and its HTTP client has no timeout: set deadlin
 var resp *cyborgdb.QueryResponse
 var err error
 for attempt := 0; attempt < 3; attempt++ {
-    resp, err = index.Query(ctx, cyborgdb.QueryParams{QueryVector: []float32{0.1, 0.2, 0.3, 0.4}, TopK: 5})
+    resp, err = collection.Query(ctx, cyborgdb.QueryParams{QueryVector: []float32{0.1, 0.2, 0.3, 0.4}, TopK: 5})
 
     var ce cyborgdb.Error
     if err == nil || !errors.As(err, &ce) || !ce.Retryable() {
@@ -114,13 +114,14 @@ Argument checks that run in the SDK return a `*ValidationError` (with `StatusCod
 | Sentinel | Returned when |
 |----------|---------------|
 | `ErrInvalidURL` | `NewClient` gets a URL without an `http` or `https` scheme or a host. |
-| `ErrInvalidKeyLength` | An index key isn't 32 bytes. |
-| `ErrMissingKeyOrKMS` | `CreateIndex` gets neither `IndexKey` nor `KmsName`. |
-| `ErrNilParams` | `CreateIndex` gets a `nil` params pointer. |
+| `ErrInvalidKeyLength` | An encryption key isn't 32 bytes. |
+| `ErrMissingKeyOrKMS` | `CreateCollection` gets neither `EncryptionKey` nor `KmsName`. |
+| `ErrNilParams` | `CreateCollection` gets a `nil` params pointer. |
 | `ErrEmptyIDs`, `ErrEmptyVectors`, `ErrEmptyQueryVectors` | A `BinaryUpsertParams` or `BinaryQueryParams` field is empty. |
-| `ErrIDsVectorsLengthMismatch`, `ErrMetadataLengthMismatch`, `ErrContentsLengthMismatch` | `BinaryUpsertParams` slices differ in length. |
+| `ErrIDsVectorsLengthMismatch`, `ErrMetadataLengthMismatch`, `ErrDocumentsLengthMismatch` | `BinaryUpsertParams` slices differ in length. (`ErrContentsLengthMismatch` is the deprecated name of `ErrDocumentsLengthMismatch`, the same error.) |
 | `ErrInconsistentDimension` | Vectors in one binary upsert or query have different lengths. |
-| `ErrContentsNotUTF8` | Upserted contents aren't valid UTF-8. Bytes are sent as their UTF-8 text, so other bytes can't round-trip. |
+| `ErrDocumentNotUTF8` | An upserted document isn't valid UTF-8. Bytes are sent as their UTF-8 text, so other bytes can't round-trip. (`ErrContentsNotUTF8` is the deprecated name of the same error.) |
+| `ErrDocumentAndContents` | A deprecated contents field is set together with its document replacement: `VectorItem.Contents` with `Document` (different text), `BinaryUpsertParams.Contents` with `Documents`, or `QueryParams.QueryContents` with `QueryDocument`. |
 | `ErrUnsupportedUpsertType`, `ErrUnsupportedQueryType` | `Upsert` or `Query` gets an input type it doesn't accept. |
 
 ```go

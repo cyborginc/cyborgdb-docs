@@ -1,11 +1,11 @@
 ---
-title: "List Encrypted Indexes"
-sidebarTitle: "List Indexes"
+title: "List Encrypted Collections"
+sidebarTitle: "List Collections"
 mode: "wide"
 noindex: true
 ---
 
-To see which existing encrypted indexes are available to your CyborgDB client, you can use `list_indexes`:
+To see which existing encrypted collections are available to your CyborgDB client, you can use `list_collections`:
 
 <CodeGroup>
 ```python Python SDK icon="python"
@@ -17,12 +17,12 @@ client = Client(
     api_key='your-api-key'
 )
 
-# List all available indexes
-indexes = client.list_indexes()
+# List all available collections
+collections = client.list_collections()
 
-print(indexes)
+print(collections)
 # Example output:
-# ["index_one", "index_two", "index_three"]
+# ["collection_one", "collection_two", "collection_three"]
 ```
 
 ```javascript JavaScript SDK icon="js"
@@ -34,12 +34,12 @@ const client = new Client({
     apiKey: 'your-api-key' 
 });
 
-// List all available indexes
-const indexes = await client.listIndexes();
+// List all available collections
+const collections = await client.listCollections();
 
-console.log(indexes);
+console.log(collections);
 // Example output:
-// ["index_one", "index_two", "index_three"]
+// ["collection_one", "collection_two", "collection_three"]
 ```
 
 ```typescript TypeScript SDK icon="code"
@@ -51,12 +51,12 @@ const client = new Client({
     apiKey: 'your-api-key' 
 });
 
-// List all available indexes
-const indexes: string[] = await client.listIndexes();
+// List all available collections
+const collections: string[] = await client.listCollections();
 
-console.log(indexes);
+console.log(collections);
 // Example output:
-// ["index_one", "index_two", "index_three"]
+// ["collection_one", "collection_two", "collection_three"]
 ```
 
 ```go Go SDK icon="golang"
@@ -76,15 +76,15 @@ if err != nil {
     log.Fatal(err)
 }
 
-// List all indexes
+// List all collections
 ctx := context.Background()
-indexes, err := client.ListIndexes(ctx)
+collections, err := client.ListCollections(ctx)
 if err != nil {
     log.Fatal(err)
 }
 
-fmt.Println(indexes)
-// Example output: ["index_one", "index_two", "index_three"]
+fmt.Println(collections)
+// Example output: ["collection_one", "collection_two", "collection_three"]
 ```
 
 ```bash cURL icon="rectangle-terminal"
@@ -93,31 +93,31 @@ curl -X GET "http://localhost:8000/v1/collections/list" \
 
 # Response (the deprecated "indexes" field carries the same value):
 # {
-#   "collections": ["index_one", "index_two", "index_three"],
-#   "indexes": ["index_one", "index_two", "index_three"]
+#   "collections": ["collection_one", "collection_two", "collection_three"],
+#   "indexes": ["collection_one", "collection_two", "collection_three"]
 # }
 ```
 </CodeGroup>
 
-This returns an array of index names that are available to your API key.
+This returns an array of collection names that are available to your API key.
 
-<Note>v0.19 renames the REST endpoint to `GET /v1/collections/list`, which answers with `collections`. The deprecated `GET /v1/indexes/list` still works, and responses carry the deprecated `indexes` field with the same value.</Note>
+<Note>v0.19 renames the REST endpoint to `GET /v1/collections/list`, which answers with `collections`, and the SDK method to `list_collections()` / `listCollections()` / `ListCollections()`. The deprecated spellings — `GET /v1/indexes/list`, `list_indexes()` — still work with a deprecation warning, and REST responses carry the deprecated `indexes` field with the same value.</Note>
 
 ## API Reference
 
-For more information on listing encrypted indexes, refer to the API reference:
+For more information on listing encrypted collections, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/client/list-indexes" icon="rectangle-terminal">
         REST API reference for `/v1/collections/list`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/client/list-indexes" icon="python">
-        API reference for `list_indexes()` in Python
+        API reference for `list_collections()` in Python
     </Card>
     <Card title="JS/TS SDK Reference" href="../../js-ts-sdk/client/list-indexes" icon="js">
-        API reference for `listIndexes()` in JavaScript/TypeScript
+        API reference for `listCollections()` in JavaScript/TypeScript
     </Card>
     <Card title="Go SDK Reference" href="../../go-sdk/client/list-indexes" icon="golang">
-        API reference for `ListIndexes()` in Go
+        API reference for `ListCollections()` in Go
     </Card>
 </CardGroup>

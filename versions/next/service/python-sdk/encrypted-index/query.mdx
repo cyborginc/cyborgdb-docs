@@ -4,35 +4,37 @@ mode: "wide"
 noindex: true
 ---
 
-Finds the nearest neighbors of one or more query vectors. With `query_contents`, the service embeds the text first (the index needs an `embedding_model`). With `text`, the query becomes **hybrid**: BM25 full-text ranking is fused with the vector ranking.
+Finds the nearest neighbors of one or more query vectors. With `query_document`, the service embeds the text first (the collection needs an `embedding_model`). With `text`, the query becomes **hybrid**: BM25 full-text ranking is fused with the vector ranking.
 
 ```python
 # Single vector
-index.query(query_vectors=vector, top_k=10)
+collection.query(query_vectors=vector, top_k=10)
 
 # Batch of vectors
-index.query(query_vectors=vectors, top_k=10)
+collection.query(query_vectors=vectors, top_k=10)
 
 # Text, embedded by the service
-index.query(query_contents=text, top_k=10)
+collection.query(query_document=text, top_k=10)
 
-# Hybrid (BM25 + vector); needs an index with a full-text field
-index.query(query_vectors=vector, text="encrypted search", top_k=10)
+# Hybrid (BM25 + vector); needs a collection with a full-text field
+collection.query(query_vectors=vector, text="encrypted search", top_k=10)
 ```
+
+<Note>v0.19 renames `query_contents` to `query_document`. The deprecated spelling still works but emits a `DeprecationWarning` and will be removed; passing both at once raises `cyborgdb.ValidationError`.</Note>
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `query_vectors` | `List[float]`, `List[List[float]]`, or `np.ndarray` | `None` | _(Optional)_ One query vector, or a batch. A NumPy array is sent through the binary path, [`query_binary()`](./query-binary). |
-| `query_contents` | `str` | `None` | _(Optional)_ Text for the service to embed and search with. Requires an index created with `embedding_model`. Ignored when `query_vectors` is a NumPy array. |
+| `query_document` | `str` | `None` | _(Optional)_ Text for the service to embed and search with. Requires a collection created with `embedding_model`. Ignored when `query_vectors` is a NumPy array. (Deprecated alias: `query_contents`.) |
 | `top_k` | `int` | `None` (service default: `100`) | _(Optional)_ Results to return per query. Must be at least `1`. |
 | `n_probes` | `int` | `None` (service default: auto) | _(Optional)_ Clusters to probe. Higher values improve recall and add latency. |
 | `filters` | `Dict` | `None` | _(Optional)_ Metadata filter. See [Metadata filtering](../types#metadata-filtering). |
-| `include` | `List[str]` | `None` (service default: `[]`) | _(Optional)_ Extra fields per result. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"vector"` or `"contents"` — is rejected with `422` before the query runs. `id` is always returned. See [Result fields](#result-fields). |
+| `include` | `List[str]` | `None` (service default: `[]`) | _(Optional)_ Extra fields per result. The only accepted values are `"distance"` and `"metadata"`; any other value — including `"vector"` or `"document"` — is rejected with `ValidationError` before the query runs. `id` is always returned. See [Result fields](#result-fields). |
 | `greedy` | `bool` | `None` (service default: `False`) | _(Optional)_ Use greedy search. |
 | `rerank_mult` | `int` | `None` (service default: `50`) | _(Optional)_ Stage 1 returns `top_k * rerank_mult` candidates before reranking narrows them to `top_k`. Higher values trade latency for recall. |
-| `text` | `str` | `None` | _(Optional)_ Query text for a BM25 leg, which makes the query hybrid. Requires an index with at least one full-text field. `query_vectors` is still required. |
+| `text` | `str` | `None` | _(Optional)_ Query text for a BM25 leg, which makes the query hybrid. Requires a collection with at least one full-text field. `query_vectors` is still required. |
 | `text_fields` | `List[str]` | `None` (all full-text fields) | _(Optional)_ Full-text fields the BM25 leg searches. Naming a field that isn't full-text returns `ValidationError`. |
 | `text_field_weights` | `List[float]` | `None` (`1.0` each) | _(Optional)_ Weight per searched field, in the same order as `text_fields`. |
 | `require_all_terms` | `bool` | `None` (service default: `False`) | _(Optional)_ Match only items containing every query term (AND) instead of any term (OR). |
@@ -59,20 +61,17 @@ A query with exactly one vector always returns single results, even when it's se
 }
 ```
 
-`query()` never returns `vector` or `contents`. Listing either in `include` is rejected with `422`; to read them, pass the result IDs to [`get()`](./get).
+`query()` never returns `vector` or `document`. Listing either in `include` is rejected with `ValidationError`; to read them, pass the result IDs to [`get()`](./get).
 
 ### Exceptions
 
 <AccordionGroup>
-    <Accordion title="pydantic.ValidationError">
-        Neither `query_vectors` nor `query_contents` is passed. Raised before any request is sent.
-    </Accordion>
     <Accordion title="cyborgdb.ValidationError">
-        - A NumPy `query_vectors` array is not 1-D or 2-D. Raised before any request is sent.
-        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on an index without full-text fields, an out-of-range `alpha`, `rrf_k`, or `window_mult`, or an `include` value other than `"distance"` / `"metadata"` (the error names the bad value and lists the accepted ones). Other numeric parameters aren't range-checked.
+        - Raised before any request is sent: neither `query_vectors` nor `query_document` is passed, both `query_document` and its deprecated alias `query_contents` are passed, a NumPy `query_vectors` array is not 1-D or 2-D, or an `include` value is not `"distance"` / `"metadata"` (the error names the bad value and lists the accepted ones).
+        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on a collection without full-text fields, or an out-of-range `alpha`, `rrf_k`, or `window_mult`. Other numeric parameters aren't range-checked.
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.
@@ -86,7 +85,7 @@ See [Errors](../errors) for the full hierarchy.
 #### Single vector
 
 ```python
-results = index.query(
+results = collection.query(
     query_vectors=[0.1, 0.2, 0.3, 0.4],
     top_k=2,
     include=["distance", "metadata"],
@@ -102,7 +101,7 @@ for result in results:
 #### Batch of vectors
 
 ```python
-batch_results = index.query(
+batch_results = collection.query(
     query_vectors=[
         [0.1, 0.2, 0.3, 0.4],
         [0.5, 0.6, 0.7, 0.8],
@@ -121,9 +120,9 @@ for i, results in enumerate(batch_results):
 #### Text, embedded by the service
 
 ```python
-# The index must have been created with embedding_model=...
-results = index.query(
-    query_contents="machine learning in healthcare",
+# The collection must have been created with embedding_model=...
+results = collection.query(
+    query_document="machine learning in healthcare",
     top_k=3,
 )
 print([r["id"] for r in results])
@@ -131,10 +130,10 @@ print([r["id"] for r in results])
 
 #### Hybrid (BM25 + vector)
 
-The index needs at least one full-text field, set with `text_fields` or `{"full_text": True}` in [`create_index()`](../client/create-index#metadata-schema).
+The collection needs at least one full-text field, set with `text_fields` or `{"full_text": True}` in [`create_collection()`](../client/create-index#metadata-schema).
 
 ```python
-results = index.query(
+results = collection.query(
     query_vectors=[0.1, 0.2, 0.3, 0.4],
     text="encrypted search",
     top_k=2,
@@ -152,7 +151,7 @@ for result in results:
 #### Filters and search options
 
 ```python
-results = index.query(
+results = collection.query(
     query_vectors=[0.1, 0.2, 0.3, 0.4],
     top_k=20,
     n_probes=5,

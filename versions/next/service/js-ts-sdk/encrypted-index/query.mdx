@@ -4,12 +4,12 @@ mode: "wide"
 noindex: true
 ---
 
-Finds the nearest neighbors of one or more query vectors. With `queryContents`, the service embeds the text first (the index needs an `embeddingModel`). With `text`, the query becomes **hybrid**: BM25 full-text ranking is fused with the vector ranking.
+Finds the nearest neighbors of one or more query vectors. With `queryDocument`, the service embeds the text first (the collection needs an `embeddingModel`). With `text`, the query becomes **hybrid**: BM25 full-text ranking is fused with the vector ranking.
 
 ```typescript
 async query({
     queryVectors?: number[] | number[][] | Float32Array,
-    queryContents?: string,
+    queryDocument?: string,
     topK?: number,
     nProbes?: number,
     filters?: FilterExpression,
@@ -27,12 +27,14 @@ async query({
 }): Promise<QueryResponse>
 ```
 
+<Note>v0.19 renames *contents* to *document*: the text-to-embed option is `queryDocument`. The deprecated `queryContents` still works but logs a one-time deprecation warning and will be removed; passing both at once throws `CyborgDBValidationError`.</Note>
+
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `queryVectors` | `number[]`, `number[][]`, or `Float32Array` | `undefined` | _(Optional)_ One query vector, a batch, or a batch packed back to back in a `Float32Array` (sent in a faster binary format). |
-| `queryContents` | `string` | `undefined` | _(Optional)_ Text for the service to embed and search with. Requires an index created with `embeddingModel`. |
+| `queryDocument` | `string` | `undefined` | _(Optional)_ Text for the service to embed and search with. Requires a collection created with `embeddingModel`. Pass exactly one of `queryVectors` and `queryDocument`. (Deprecated alias: `queryContents`.) |
 | `topK` | `number` | `undefined` (service default: `100`) | _(Optional)_ Results to return per query. Must be at least `1`. |
 | `nProbes` | `number` | `undefined` (service default: auto) | _(Optional)_ Clusters to probe. Higher values improve recall and add latency. |
 | `filters` | [`FilterExpression`](../types#filterexpression) | `undefined` | _(Optional)_ Metadata filter. See [Metadata filtering](../types#metadata-filtering). |
@@ -40,7 +42,7 @@ async query({
 | `greedy` | `boolean` | `undefined` (service default: `false`) | _(Optional)_ Use greedy search. |
 | `rerankMult` | `number` | `undefined` (service default: `50`) | _(Optional)_ Stage 1 returns `topK * rerankMult` candidates before reranking narrows them to `topK`. Higher values trade latency for recall. |
 | `dimension` | `number` | `undefined` | Required when `queryVectors` is a `Float32Array`, to split it into vectors. Ignored otherwise. |
-| `text` | `string` | `undefined` | _(Optional)_ Query text for a BM25 leg, which makes the query hybrid. Requires an index with at least one full-text field. `queryVectors` is still required. |
+| `text` | `string` | `undefined` | _(Optional)_ Query text for a BM25 leg, which makes the query hybrid. Requires a collection with at least one full-text field. `queryVectors` is still required. |
 | `textFields` | `string[]` | `undefined` (all full-text fields) | _(Optional)_ Full-text fields the BM25 leg searches. Naming a field that isn't full-text throws `CyborgDBValidationError`. |
 | `textFieldWeights` | `number[]` | `undefined` (`1.0` each) | _(Optional)_ Weight per searched field, in the same order as `textFields`. |
 | `requireAllTerms` | `boolean` | `undefined` (service default: `false`) | _(Optional)_ Match only items containing every query term (AND) instead of any term (OR). |
@@ -71,17 +73,17 @@ A query with exactly one vector always returns single results, even when it's se
 }
 ```
 
-`query()` never returns `vector` or `contents`, even when they're listed in `include`. To read them, pass the result IDs to [`get()`](./get).
+`query()` never returns `vector` or `document`, even when they're listed in `include` — listing them throws `CyborgDBValidationError`. To read them, pass the result IDs to [`get()`](./get).
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="CyborgDBValidationError">
-        - Neither `queryVectors` nor `queryContents` is passed, or a `Float32Array` is passed without `dimension`. Thrown before any request is sent.
-        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on an index without full-text fields, or an out-of-range `alpha`, `rrfK`, or `windowMult`. Other numeric parameters aren't range-checked.
+        - Neither `queryVectors` nor `queryDocument` is passed, both are passed at once, both `queryDocument` and the deprecated `queryContents` are passed, or a `Float32Array` is passed without `dimension`. Thrown before any request is sent.
+        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on a collection without full-text fields, or an out-of-range `alpha`, `rrfK`, or `windowMult`. Other numeric parameters aren't range-checked.
     </Accordion>
     <Accordion title="CyborgDBAuthenticationError">
-        The `indexKey` or `apiKey` is invalid (HTTP `401`).
+        The `encryptionKey` or `apiKey` is invalid (HTTP `401`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.
@@ -97,7 +99,7 @@ See [Errors](../errors) for the full hierarchy.
 ```typescript
 import type { QueryResultItem } from 'cyborgdb';
 
-const response = await index.query({
+const response = await collection.query({
     queryVectors: [0.1, 0.2, 0.3, 0.4],
     topK: 2,
     include: ['distance', 'metadata'],
@@ -117,7 +119,7 @@ for (const r of results) {
 ```typescript
 import type { QueryResultItem } from 'cyborgdb';
 
-const response = await index.query({
+const response = await collection.query({
     queryVectors: [
         [0.1, 0.2, 0.3, 0.4],
         [0.5, 0.6, 0.7, 0.8],
@@ -138,7 +140,7 @@ batch.forEach((results, i) => console.log(i, results.map((r) => r.id)));
 import type { QueryResultItem } from 'cyborgdb';
 
 const queries = new Float32Array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]);
-const response = await index.query({ queryVectors: queries, dimension: 4, topK: 1 });
+const response = await collection.query({ queryVectors: queries, dimension: 4, topK: 1 });
 const batch = response.results as QueryResultItem[][];
 
 console.log(batch.length);
@@ -150,9 +152,9 @@ console.log(batch.length);
 ```typescript
 import type { QueryResultItem } from 'cyborgdb';
 
-// The index must have been created with embeddingModel
-const response = await index.query({
-    queryContents: 'machine learning in healthcare',
+// The collection must have been created with embeddingModel
+const response = await collection.query({
+    queryDocument: 'machine learning in healthcare',
     topK: 3,
 });
 console.log((response.results as QueryResultItem[]).map((r) => r.id));
@@ -160,12 +162,12 @@ console.log((response.results as QueryResultItem[]).map((r) => r.id));
 
 #### Hybrid (BM25 + vector)
 
-The index needs at least one full-text field, set with `textFields` or `{ fullText: true }` in [`createIndex()`](../client/create-index#metadata-schema).
+The collection needs at least one full-text field, set with `textFields` or `{ fullText: true }` in [`createCollection()`](../client/create-index#metadata-schema).
 
 ```typescript
 import type { QueryResultItem } from 'cyborgdb';
 
-const response = await index.query({
+const response = await collection.query({
     queryVectors: [0.1, 0.2, 0.3, 0.4],
     text: 'encrypted search',
     topK: 2,
@@ -186,7 +188,7 @@ for (const r of response.results as QueryResultItem[]) {
 ```typescript
 import type { QueryResultItem } from 'cyborgdb';
 
-const response = await index.query({
+const response = await collection.query({
     queryVectors: [0.1, 0.2, 0.3, 0.4],
     topK: 20,
     nProbes: 5,

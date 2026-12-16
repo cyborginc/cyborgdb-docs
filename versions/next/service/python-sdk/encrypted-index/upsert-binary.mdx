@@ -4,16 +4,18 @@ mode: "wide"
 noindex: true
 ---
 
-`upsert_binary()` sends vectors as base64-encoded little-endian `float32` instead of JSON arrays, which is faster for large batches. Unlike the two-argument form of [`upsert()`](./upsert), it also takes parallel `metadata` and `contents`.
+`upsert_binary()` sends vectors as base64-encoded little-endian `float32` instead of JSON arrays, which is faster for large batches. Unlike the two-argument form of [`upsert()`](./upsert), it also takes parallel `metadata` and `documents`.
 
 ```python
-index.upsert_binary(
+collection.upsert_binary(
     ids,
     vectors,
     metadata=None,
-    contents=None,
+    documents=None,
 )
 ```
+
+<Note>v0.19 renames *contents* to *documents* here. The deprecated keyword `contents=` still works but emits a `DeprecationWarning` and will be removed; passing both `documents` and `contents` at once raises `ValidationError`.</Note>
 
 ### Parameters
 
@@ -22,9 +24,9 @@ index.upsert_binary(
 | `ids` | `List[str]` | - | Unique identifier for each vector. Length must equal `vectors.shape[0]`. |
 | `vectors` | `np.ndarray` (shape `(n, dim)`) | - | Vector data. Cast to little-endian `float32` if needed. |
 | `metadata` | `List[Optional[Dict]]` | `None` | _(Optional)_ Metadata per vector, same length as `ids`. Use `None` for entries without metadata. |
-| `contents` | `List[Optional[str \| bytes]]` | `None` | _(Optional)_ Contents per vector, same length as `ids`. Strings pass through, bytes are sent as their UTF-8 text; both must be valid UTF-8 or the SDK raises `ValidationError` before the request is sent. Use `None` for entries without contents. |
+| `documents` | `List[Optional[str \| bytes]]` | `None` | _(Optional)_ Document (text) per vector, same length as `ids`. Strings pass through, bytes are sent as their UTF-8 text; both must be valid UTF-8 or the SDK raises `ValidationError` before the request is sent. Use `None` for entries without a document. (Deprecated alias: `contents`.) |
 
-<Warning>Don't upsert vectors containing `NaN` or infinite values. The service stores them, and later `get` or `query` calls on that index that return vectors or distances fail with a `5xx` error. The SDK doesn't check for them.</Warning>
+<Warning>Don't upsert vectors containing `NaN` or infinite values. The service stores them, and later `get` or `query` calls on that collection that return vectors or distances fail with a `5xx` error. The SDK doesn't check for them.</Warning>
 
 ### Returns
 
@@ -35,7 +37,7 @@ index.upsert_binary(
 <AccordionGroup>
     <Accordion title="cyborgdb.ValidationError">
         - Also a `TypeError`. `vectors` is not a NumPy array.
-        - `vectors` is not 2-D, or `ids`, `metadata`, or `contents` differ in length from `vectors`. Raised before any request is sent.
+        - `vectors` is not 2-D, `ids`, `metadata`, or `documents` differ in length from `vectors`, or both `documents` and its deprecated alias `contents` are passed. Raised before any request is sent.
         - The service rejects the batch (HTTP `400`), for example a vector with the wrong dimension.
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
@@ -57,11 +59,11 @@ metadata = [
     {"category": "research"},
     None,
 ]
-contents = ["First doc body", "Second doc body", None]
+documents = ["First doc body", "Second doc body", None]
 
-index.upsert_binary(ids, vectors, metadata=metadata, contents=contents)
-print(index.get(["vec1"], include=["contents"]))
-# Output: [{'id': 'vec1', 'contents': 'First doc body'}]
+collection.upsert_binary(ids, vectors, metadata=metadata, documents=documents)
+print(collection.get(["vec1"], include=["document"]))
+# Output: [{'id': 'vec1', 'document': 'First doc body', 'contents': 'First doc body'}]
 ```
 
 <Tip>For small batches, the item-dict form of [`upsert()`](./upsert) is easier to read. Use `upsert_binary()` when the vectors are already a NumPy array and JSON encoding time matters.</Tip>

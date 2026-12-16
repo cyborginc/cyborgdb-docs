@@ -5,16 +5,16 @@ mode: "wide"
 noindex: true
 ---
 
-When the service runs with `CYBORGDB_SERVICE_ROOT_KEY` set, `EncryptedIndex` can create, list, and revoke per-index users. These methods require a client created with the root key.
+When the service runs with `CYBORGDB_ROOT_API_KEY` set (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`), `Collection` can create, list, and revoke per-collection users. These methods require a client created with the root key.
 
-<Note>See [Multi-Tenancy & RBAC](../../guides/advanced/multi-tenancy) for the operator-side playbook (modes, key kinds, SDK-supplied indexes).</Note>
+<Note>See [Multi-Tenancy & RBAC](../../guides/advanced/multi-tenancy) for the operator-side playbook (modes, key kinds, SDK-supplied keys).</Note>
 
 ## create_user
 
-Creates a user scoped to this index and returns their API key.
+Creates a user scoped to this collection and returns their API key.
 
 ```python
-index.create_user(permissions: List[str]) -> Dict[str, str]
+collection.create_user(permissions: List[str]) -> Dict[str, str]
 ```
 
 ### Parameters
@@ -40,12 +40,12 @@ index.create_user(permissions: List[str]) -> Dict[str, str]
 from cyborgdb import Client
 
 ROOT_KEY = 'your-service-root-key'
-index_key = bytes.fromhex('your-64-character-hex-key')
+encryption_key = bytes.fromhex('your-64-character-hex-key')
 
 admin = Client(base_url='http://localhost:8000', api_key=ROOT_KEY)
-index = admin.load_index('documents', index_key)
+collection = admin.load_collection('documents', encryption_key)
 
-user = index.create_user(permissions=['read', 'write'])
+user = collection.create_user(permissions=['read', 'write'])
 print(sorted(user.keys()))
 # Output: ['api_key', 'user_id']
 
@@ -57,10 +57,10 @@ user_client = Client(base_url='http://localhost:8000', api_key=user['api_key'])
 
 ## list_users
 
-Lists the users created for this index.
+Lists the users created for this collection.
 
 ```python
-index.list_users() -> List[Dict[str, Any]]
+collection.list_users() -> List[Dict[str, Any]]
 ```
 
 ### Returns
@@ -75,21 +75,21 @@ A list of dicts:
 ### Example
 
 ```python
-for u in index.list_users():
+for u in collection.list_users():
     print(u['user_id'], u['permissions'])
 # Output: 99a4a548e6824c45c84ca7c64535fcc9 ['read', 'write']
 ```
 
-<Note>Deleting an index doesn't delete its user records. If you create a new index with the same name, `list_users()` on it still returns the old users. They can't read the new index, because their keys don't unwrap its data key; delete them with `delete_user()`.</Note>
+<Note>Deleting a collection doesn't delete its user records. If you create a new collection with the same name, `list_users()` on it still returns the old users. They can't read the new collection, because their keys don't unwrap its data key; delete them with `delete_user()`.</Note>
 
 ---
 
 ## delete_user
 
-Revokes a user. Their access keys for this index are erased, so their `cdbk_` key stops working on the next request.
+Revokes a user. Their access keys for this collection are erased, so their `cdbk_` key stops working on the next request.
 
 ```python
-index.delete_user(user_id: str) -> None
+collection.delete_user(user_id: str) -> None
 ```
 
 ### Parameters
@@ -101,8 +101,8 @@ index.delete_user(user_id: str) -> None
 ### Example
 
 ```python
-index.delete_user(user['user_id'])
-print(index.list_users())
+collection.delete_user(user['user_id'])
+print(collection.list_users())
 # Output: []
 ```
 
@@ -120,7 +120,7 @@ These apply to all three methods:
         `permissions` is empty or contains a value other than `"read"` or `"write"`, or `user_id` isn't hex (HTTP `400`).
     </Accordion>
     <Accordion title="cyborgdb.NotFoundError">
-        The index doesn't exist (HTTP `404`).
+        The collection doesn't exist (HTTP `404`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.

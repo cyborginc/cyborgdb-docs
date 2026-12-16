@@ -1,24 +1,26 @@
 ---
-title: "List Indexes"
+title: "List Collections"
 mode: "wide"
 noindex: true
 ---
 
-Returns the names of all indexes on the CyborgDB service.
+Returns the names of all collections on the CyborgDB service.
 
 ```typescript
-async listIndexes(): Promise<string[]>
+async listCollections(): Promise<string[]>
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `listCollections()`. The deprecated `listIndexes()` still works but logs a one-time deprecation warning and will be removed.</Note>
 
 ### Returns
 
-`Promise<string[]>`: index names. Empty when the service has no indexes.
+`Promise<string[]>`: collection names. Empty when the service has no collections.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="CyborgDBAuthenticationError">
-        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: listing indexes requires the root key (HTTP `403`).
+        The client's `apiKey` is missing or invalid (HTTP `401`), or is a per-user key: listing collections requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.
@@ -37,7 +39,7 @@ import { Client } from 'cyborgdb';
 
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'your-api-key' });
 
-const indexes = await client.listIndexes();
-console.log(indexes);
+const collections = await client.listCollections();
+console.log(collections);
 // Output: [ 'documents', 'embeddings', 'semantic-search' ]
 ```

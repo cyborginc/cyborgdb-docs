@@ -5,13 +5,13 @@ mode: "wide"
 noindex: true
 ---
 
-When the service runs with `CYBORGDB_SERVICE_ROOT_KEY` set, `EncryptedIndex` can create, list, and revoke per-index users. These methods require a client created with the root key.
+When the service runs with `CYBORGDB_ROOT_API_KEY` set (deprecated name: `CYBORGDB_SERVICE_ROOT_KEY`), `Collection` can create, list, and revoke per-collection users. These methods require a client created with the root key.
 
-<Note>See [Multi-Tenancy & RBAC](../../guides/advanced/multi-tenancy) for the operator-side playbook (modes, key kinds, SDK-supplied indexes).</Note>
+<Note>See [Multi-Tenancy & RBAC](../../guides/advanced/multi-tenancy) for the operator-side playbook (modes, key kinds, SDK-supplied collections).</Note>
 
 ## createUser
 
-Creates a user scoped to this index and returns their API key.
+Creates a user scoped to this collection and returns their API key.
 
 ```typescript
 async createUser({ permissions: string[] }): Promise<{ userId: string; apiKey: string }>
@@ -40,12 +40,12 @@ async createUser({ permissions: string[] }): Promise<{ userId: string; apiKey: s
 import { Client } from 'cyborgdb';
 
 const ROOT_KEY = 'your-service-root-key';
-const indexKey = new Uint8Array(Buffer.from('your-64-character-hex-key', 'hex'));
+const encryptionKey = new Uint8Array(Buffer.from('your-64-character-hex-key', 'hex'));
 
 const admin = new Client({ baseUrl: 'http://localhost:8000', apiKey: ROOT_KEY });
-const index = await admin.loadIndex({ indexName: 'documents', indexKey });
+const collection = await admin.loadCollection({ collectionName: 'documents', encryptionKey });
 
-const user = await index.createUser({ permissions: ['read', 'write'] });
+const user = await collection.createUser({ permissions: ['read', 'write'] });
 console.log(Object.keys(user).sort());
 // Output: [ 'apiKey', 'userId' ]
 
@@ -57,7 +57,7 @@ const userClient = new Client({ baseUrl: 'http://localhost:8000', apiKey: user.a
 
 ## listUsers
 
-Lists the users created for this index.
+Lists the users created for this collection.
 
 ```typescript
 async listUsers(): Promise<{ userId: string; permissions: string[] }[]>
@@ -70,21 +70,21 @@ An array of `{ userId, permissions }`, where `permissions` is a subset of `['rea
 ### Example
 
 ```typescript
-await index.createUser({ permissions: ['read'] });
+await collection.createUser({ permissions: ['read'] });
 
-for (const u of await index.listUsers()) {
+for (const u of await collection.listUsers()) {
     console.log(u.permissions);
 }
 // Output: [ 'read' ]
 ```
 
-<Note>Deleting an index doesn't delete its user records. If you create a new index with the same name, `listUsers()` on it still returns the old users. They can't read the new index, because their keys don't unwrap its data key; delete them with `deleteUser()`.</Note>
+<Note>Deleting a collection doesn't delete its user records. If you create a new collection with the same name, `listUsers()` on it still returns the old users. They can't read the new collection, because their keys don't unwrap its data key; delete them with `deleteUser()`.</Note>
 
 ---
 
 ## deleteUser
 
-Revokes a user. Their access keys for this index are erased, so their `cdbk_` key stops working on the next request.
+Revokes a user. Their access keys for this collection are erased, so their `cdbk_` key stops working on the next request.
 
 ```typescript
 async deleteUser({ userId: string }): Promise<void>
@@ -99,10 +99,10 @@ async deleteUser({ userId: string }): Promise<void>
 ### Example
 
 ```typescript
-const { userId } = await index.createUser({ permissions: ['read'] });
-await index.deleteUser({ userId });
+const { userId } = await collection.createUser({ permissions: ['read'] });
+await collection.deleteUser({ userId });
 
-console.log(await index.listUsers());
+console.log(await collection.listUsers());
 // Output: []
 ```
 
@@ -120,7 +120,7 @@ These apply to all three methods:
         `permissions` is empty or contains a value other than `'read'` or `'write'`, or `userId` isn't hex (HTTP `400`).
     </Accordion>
     <Accordion title="CyborgDBNotFoundError">
-        The index doesn't exist (HTTP `404`).
+        The collection doesn't exist (HTTP `404`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.

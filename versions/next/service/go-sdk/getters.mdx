@@ -3,18 +3,20 @@ title: "Getters"
 noindex: true
 ---
 
-`*EncryptedIndex` exposes index settings and training status as methods. Every getter except `GetIndexName` takes a `context.Context` and calls the service's describe or training-status endpoint. Nothing is cached, so each call returns the current value.
+`*Collection` exposes collection settings and training status as methods. Every getter except `GetCollectionName` takes a `context.Context` and calls the service's describe or training-status endpoint. Nothing is cached, so each call returns the current value.
 
-## GetIndexName
+<Note>v0.19 renames *index* to *collection*: the name getter is `GetCollectionName`. The deprecated spelling `GetIndexName` still works but will be removed.</Note>
+
+## GetCollectionName
 
 ```go
-func (e *EncryptedIndex) GetIndexName() string
+func (e *Collection) GetCollectionName() string
 ```
 
-The index's name. Read locally, with no network call.
+The collection's name. Read locally, with no network call.
 
 ```go
-fmt.Println(index.GetIndexName())
+fmt.Println(collection.GetCollectionName())
 // Output: my-vectors
 ```
 
@@ -23,13 +25,13 @@ fmt.Println(index.GetIndexName())
 ## Dimension
 
 ```go
-func (e *EncryptedIndex) Dimension(ctx context.Context) (int32, error)
+func (e *Collection) Dimension(ctx context.Context) (int32, error)
 ```
 
-Vector dimensionality. Returns `0` if the index was created without a `Dimension` and nothing has been upserted yet.
+Vector dimensionality. Returns `0` if the collection was created without a `Dimension` and nothing has been upserted yet.
 
 ```go
-dim, err := index.Dimension(ctx)
+dim, err := collection.Dimension(ctx)
 if err != nil {
     log.Fatal(err)
 }
@@ -42,13 +44,13 @@ fmt.Println(dim)
 ## Metric
 
 ```go
-func (e *EncryptedIndex) Metric(ctx context.Context) (string, error)
+func (e *Collection) Metric(ctx context.Context) (string, error)
 ```
 
 Distance metric: `"euclidean"`, `"squared_euclidean"`, or `"cosine"`.
 
 ```go
-metric, err := index.Metric(ctx)
+metric, err := collection.Metric(ctx)
 if err != nil {
     log.Fatal(err)
 }
@@ -61,13 +63,13 @@ fmt.Println(metric)
 ## NLists
 
 ```go
-func (e *EncryptedIndex) NLists(ctx context.Context) (int32, error)
+func (e *Collection) NLists(ctx context.Context) (int32, error)
 ```
 
-Number of IVF lists. `1` for an untrained index; the trained list count after [`Train`](./encrypted-index/train).
+Number of IVF lists. `1` for an untrained collection; the trained list count after [`Train`](./encrypted-index/train).
 
 ```go
-nLists, err := index.NLists(ctx)
+nLists, err := collection.NLists(ctx)
 if err != nil {
     log.Fatal(err)
 }
@@ -80,13 +82,13 @@ fmt.Println(nLists)
 ## MetadataSchema
 
 ```go
-func (e *EncryptedIndex) MetadataSchema(ctx context.Context) (map[string]MetadataFieldPolicy, error)
+func (e *Collection) MetadataSchema(ctx context.Context) (map[string]MetadataFieldPolicy, error)
 ```
 
-The per-field indexing policy set with `MetadataSchema` or `TextFields` in [`CreateIndex`](./client/create-index#metadata-schema). Never `nil`: an empty map when the index uses the default policy. The `MetadataFieldPolicy` fields are `*bool`; read them with `GetFilterable()`, `GetPattern()`, and `GetFullText()`.
+The per-field indexing policy set with `MetadataSchema` or `TextFields` in [`CreateCollection`](./client/create-index#metadata-schema). Never `nil`: an empty map when the collection uses the default policy. The `MetadataFieldPolicy` fields are `*bool`; read them with `GetFilterable()`, `GetPattern()`, and `GetFullText()`.
 
 ```go
-schema, err := index.MetadataSchema(ctx)
+schema, err := collection.MetadataSchema(ctx)
 if err != nil {
     log.Fatal(err)
 }
@@ -101,19 +103,19 @@ for field, p := range schema {
 ## BM25
 
 ```go
-func (e *EncryptedIndex) BM25(ctx context.Context) (*BM25Config, error)
+func (e *Collection) BM25(ctx context.Context) (*BM25Config, error)
 ```
 
-The index's BM25 settings, or `nil` (with a `nil` error) when it has no full-text fields.
+The collection's BM25 settings, or `nil` (with a `nil` error) when it has no full-text fields.
 
 | Field / method | Type | Description |
 |----------------|------|-------------|
 | `K1` | `float32` | Term-frequency saturation. |
 | `B` | `float32` | Length normalization. |
-| `GetAnalyzerVersion()` | `string` | Text analyzer the index was built with. |
+| `GetAnalyzerVersion()` | `string` | Text analyzer the collection was built with. |
 
 ```go
-bm25, err := index.BM25(ctx)
+bm25, err := collection.BM25(ctx)
 if err != nil {
     log.Fatal(err)
 }
@@ -126,18 +128,18 @@ fmt.Println(bm25.K1, bm25.B, bm25.GetAnalyzerVersion())
 ## IsTrained
 
 ```go
-func (e *EncryptedIndex) IsTrained(ctx context.Context) (bool, error)
+func (e *Collection) IsTrained(ctx context.Context) (bool, error)
 ```
 
-`true` if the index has been trained.
+`true` if the collection has been trained.
 
 ```go
-trained, err := index.IsTrained(ctx)
+trained, err := collection.IsTrained(ctx)
 if err != nil {
     log.Fatal(err)
 }
 if !trained {
-    if err := index.Train(ctx, cyborgdb.TrainParams{}); err != nil {
+    if err := collection.Train(ctx, cyborgdb.TrainParams{}); err != nil {
         log.Fatal(err)
     }
 }
@@ -148,14 +150,14 @@ if !trained {
 ## IsTraining
 
 ```go
-func (e *EncryptedIndex) IsTraining(ctx context.Context) (bool, error)
+func (e *Collection) IsTraining(ctx context.Context) (bool, error)
 ```
 
-`true` while the service is training this index or has it queued for training. Requires the root key: with a per-user key the service returns HTTP `403` and the SDK returns `*AuthenticationError`.
+`true` while the service is training this collection or has it queued for training. Requires the root key: with a per-user key the service returns HTTP `403` and the SDK returns `*AuthenticationError`.
 
 ```go
 for {
-    training, err := index.IsTraining(ctx)
+    training, err := collection.IsTraining(ctx)
     if err != nil {
         log.Fatal(err)
     }

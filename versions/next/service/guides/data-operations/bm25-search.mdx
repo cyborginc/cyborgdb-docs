@@ -17,27 +17,27 @@ Text-search data is stored encrypted: the backing store never sees a readable te
 
 ## How It Works
 
-- **BM25 is enabled by designating fields, not by a flag.** An index with at least one `full_text` field supports text search. An index with none has no full-text overhead.
-- **Text is sourced from metadata field values**, not from `contents`. `contents` stays arbitrary binary and is never analyzed.
+- **BM25 is enabled by designating fields, not by a flag.** A collection with at least one `full_text` field supports text search. A collection with none has no full-text overhead.
+- **Text is sourced from metadata field values**, not from `document`. The item's `document` is never analyzed.
 - **English only (currently)**: lowercase → split on non-alphanumeric → stopword filter → Porter2 stem.
-- **Designations are fixed for the index's lifetime.** They currently cannot be changed after creation.
+- **Designations are fixed for the collection's lifetime.** They currently cannot be changed after creation.
 - **Fusion is by rank, not score.** BM25 relevance and vector distance have no common unit, so hybrid queries fuse *positions*: `score(d) = Σ w_leg / (k + rank_leg(d))`. `alpha` sets the leg weights, `rrf_k` damps how much a single leg's top hit dominates, and `window_mult` sets how deep each leg retrieves before fusing.
 
 ## Designating Fields
 
-At index creation, mark fields as `full_text` in `metadata_schema` — or use the `text_fields` shorthand:
+At collection creation, mark fields as `full_text` in `metadata_schema` — or use the `text_fields` shorthand:
 
 <CodeGroup>
 ```python Python SDK icon="python"
 from cyborgdb import Client
 
 client = Client(base_url='http://localhost:8000', api_key='your-api-key')
-index_key = client.generate_key(save=True)
+encryption_key = client.generate_key(save=True)
 
 # Shorthand: text_fields=[...] marks each field full_text=True.
-index = client.create_index(
+collection = client.create_collection(
     'articles',
-    index_key=index_key,
+    encryption_key=encryption_key,
     dimension=4,
     text_fields=['title', 'body'],
 )
@@ -47,27 +47,27 @@ index = client.create_index(
 import { Client } from 'cyborgdb';
 
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'your-api-key' });
-const indexKey = client.generateKey();
+const encryptionKey = client.generateKey();
 
 // Shorthand: textFields marks each field fullText: true.
-const index = await client.createIndex({
-    indexName: 'articles',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'articles',
+    encryptionKey,
     dimension: 4,
     textFields: ['title', 'body'],
 });
 ```
 
 ```typescript TypeScript SDK icon="code"
-import { Client, EncryptedIndex } from 'cyborgdb';
+import { Client, Collection } from 'cyborgdb';
 
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'your-api-key' });
-const indexKey: Uint8Array = client.generateKey();
+const encryptionKey: Uint8Array = client.generateKey();
 
 // Shorthand: textFields marks each field fullText: true.
-const index: EncryptedIndex = await client.createIndex({
-    indexName: 'articles',
-    indexKey,
+const collection: Collection = await client.createCollection({
+    collectionName: 'articles',
+    encryptionKey,
     dimension: 4,
     textFields: ['title', 'body'],
 });
@@ -85,14 +85,14 @@ if err != nil {
 
 // Shorthand: TextFields marks each field full_text=true.
 dimension := int32(4)
-params := &cyborgdb.CreateIndexParams{
-    IndexName:  "articles",
-    IndexKey:   key,
-    Dimension:  &dimension,
-    TextFields: []string{"title", "body"},
+params := &cyborgdb.CreateCollectionParams{
+    CollectionName: "articles",
+    EncryptionKey:  key,
+    Dimension:      &dimension,
+    TextFields:     []string{"title", "body"},
 }
 
-index, err := client.CreateIndex(context.Background(), params)
+collection, err := client.CreateCollection(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -123,7 +123,7 @@ Nothing special is needed at upsert — text comes from the designated fields' m
 
 <CodeGroup>
 ```python Python SDK icon="python"
-index.upsert([
+collection.upsert([
     {
         'id': 'a1',
         'vector': [0.1, 0.2, 0.3, 0.4],
@@ -137,31 +137,35 @@ index.upsert([
 ```
 
 ```javascript JavaScript SDK icon="js"
-await index.upsert([
-    {
-        id: 'a1',
-        vector: [0.1, 0.2, 0.3, 0.4],
-        metadata: {
-            title: 'Encrypted vector search',
-            body: 'Searching over encrypted embeddings without decrypting them.',
-            author: 'ann',
+await collection.upsert({
+    items: [
+        {
+            id: 'a1',
+            vector: [0.1, 0.2, 0.3, 0.4],
+            metadata: {
+                title: 'Encrypted vector search',
+                body: 'Searching over encrypted embeddings without decrypting them.',
+                author: 'ann',
+            },
         },
-    },
-]);
+    ],
+});
 ```
 
 ```typescript TypeScript SDK icon="code"
-await index.upsert([
-    {
-        id: 'a1',
-        vector: [0.1, 0.2, 0.3, 0.4],
-        metadata: {
-            title: 'Encrypted vector search',
-            body: 'Searching over encrypted embeddings without decrypting them.',
-            author: 'ann',
+await collection.upsert({
+    items: [
+        {
+            id: 'a1',
+            vector: [0.1, 0.2, 0.3, 0.4],
+            metadata: {
+                title: 'Encrypted vector search',
+                body: 'Searching over encrypted embeddings without decrypting them.',
+                author: 'ann',
+            },
         },
-    },
-]);
+    ],
+});
 ```
 
 ```go Go SDK icon="golang"
@@ -177,7 +181,7 @@ items := cyborgdb.VectorItems{
     },
 }
 
-err := index.Upsert(context.Background(), items)
+err := collection.Upsert(context.Background(), items)
 if err != nil {
     log.Fatal(err)
 }
@@ -213,14 +217,14 @@ Pass `text` to `query_metadata()` to run a pure BM25 search. Rows come back as `
 
 <CodeGroup>
 ```python Python SDK icon="python"
-results = index.query_metadata(text='encrypted search', top_k=10)
+results = collection.query_metadata(text='encrypted search', top_k=10)
 
 print(results)
 # [{"id": "a1", "score": 2.63}, {"id": "a2", "score": 1.15}, ...]
 ```
 
 ```javascript JavaScript SDK icon="js"
-const results = await index.queryMetadata({ text: 'encrypted search', topK: 10 });
+const results = await collection.queryMetadata({ text: 'encrypted search', topK: 10 });
 
 console.log(results);
 // [{id: "a1", score: 2.63}, {id: "a2", score: 1.15}, ...]
@@ -229,7 +233,7 @@ console.log(results);
 ```typescript TypeScript SDK icon="code"
 import { MetadataResult } from 'cyborgdb';
 
-const results: MetadataResult[] = await index.queryMetadata({
+const results: MetadataResult[] = await collection.queryMetadata({
     text: 'encrypted search',
     topK: 10,
 });
@@ -239,7 +243,7 @@ console.log(results);
 ```
 
 ```go Go SDK icon="golang"
-resp, err := index.QueryMetadata(context.Background(), cyborgdb.QueryMetadataParams{
+resp, err := collection.QueryMetadata(context.Background(), cyborgdb.QueryMetadataParams{
     Text: cyborgdb.String("encrypted search"),
     TopK: 10,
 })
@@ -278,7 +282,7 @@ Three optional knobs shape the text search:
 <CodeGroup>
 ```python Python SDK icon="python"
 # Weight title matches double, and require every term
-results = index.query_metadata(
+results = collection.query_metadata(
     text='encrypted search',
     text_fields=['title', 'body'],
     text_field_weights=[2.0, 1.0],
@@ -288,7 +292,7 @@ results = index.query_metadata(
 
 ```javascript JavaScript SDK icon="js"
 // Weight title matches double, and require every term
-const results = await index.queryMetadata({
+const results = await collection.queryMetadata({
     text: 'encrypted search',
     textFields: ['title', 'body'],
     textFieldWeights: [2.0, 1.0],
@@ -298,7 +302,7 @@ const results = await index.queryMetadata({
 
 ```typescript TypeScript SDK icon="code"
 // Weight title matches double, and require every term
-const results: MetadataResult[] = await index.queryMetadata({
+const results: MetadataResult[] = await collection.queryMetadata({
     text: 'encrypted search',
     textFields: ['title', 'body'],
     textFieldWeights: [2.0, 1.0],
@@ -308,7 +312,7 @@ const results: MetadataResult[] = await index.queryMetadata({
 
 ```go Go SDK icon="golang"
 // Weight title matches double, and require every term
-resp, err := index.QueryMetadata(context.Background(), cyborgdb.QueryMetadataParams{
+resp, err := collection.QueryMetadata(context.Background(), cyborgdb.QueryMetadataParams{
     Text:             cyborgdb.String("encrypted search"),
     TextFields:       []string{"title", "body"},
     TextFieldWeights: []float32{2.0, 1.0},
@@ -341,7 +345,7 @@ Set `text` on `query()` to fuse BM25 with vector similarity:
 ```python Python SDK icon="python"
 query_vector = [0.5, 0.9, 0.2, 0.7]
 
-results = index.query(
+results = collection.query(
     query_vectors=query_vector,
     text='encrypted search',
     top_k=10,
@@ -356,7 +360,7 @@ print(results)
 ```javascript JavaScript SDK icon="js"
 const queryVector = [0.5, 0.9, 0.2, 0.7];
 
-const response = await index.query({
+const response = await collection.query({
     queryVectors: queryVector,
     text: 'encrypted search',
     topK: 10,
@@ -380,7 +384,7 @@ const params = {
     alpha: 0.5,                // 0 = pure BM25, 1 = pure vector; default 0.5
     include: ['metadata'],
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 
 console.log(response.results);
 // [{id: "a1", score: 0.0161, metadata: {...}}, ...]
@@ -396,7 +400,7 @@ params := cyborgdb.QueryParams{
     Include:     []string{"metadata"},
 }
 
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -431,7 +435,7 @@ Adding `filters` on top of a hybrid query composes all three legs in one request
 
 <CodeGroup>
 ```python Python SDK icon="python"
-results = index.query(
+results = collection.query(
     query_vectors=query_vector,
     text='encrypted search',
     filters={'author': 'ann'},   # resolved first; both legs rank only its survivors
@@ -445,7 +449,7 @@ print(results)
 ```
 
 ```javascript JavaScript SDK icon="js"
-const response = await index.query({
+const response = await collection.query({
     queryVectors: queryVector,
     text: 'encrypted search',
     filters: { author: 'ann' },  // resolved first; both legs rank only its survivors
@@ -469,7 +473,7 @@ const params = {
     alpha: 0.5,
     include: ['metadata'],
 };
-const response: QueryResponse = await index.query(params);
+const response: QueryResponse = await collection.query(params);
 
 console.log(response.results);
 // [{id: "a1", score: 0.0161, metadata: {author: "ann", ...}}, ...]
@@ -486,7 +490,7 @@ params := cyborgdb.QueryParams{
     Include: []string{"metadata"},
 }
 
-results, err := index.Query(context.Background(), params)
+results, err := collection.Query(context.Background(), params)
 if err != nil {
     log.Fatal(err)
 }
@@ -520,8 +524,8 @@ curl -X POST "http://localhost:8000/v1/vectors/query" \
 
 | Knob | Set at | Raise it to | Lower it to |
 |---|---|---|---|
-| `bm25_k1` (1.2) | index creation | let repeated terms keep adding score | saturate sooner; 0 = presence/absence only |
-| `bm25_b` (0.75) | index creation | punish long documents harder; 1 = full normalization | ignore length; 0 = no normalization |
+| `bm25_k1` (1.2) | collection creation | let repeated terms keep adding score | saturate sooner; 0 = presence/absence only |
+| `bm25_b` (0.75) | collection creation | punish long documents harder; 1 = full normalization | ignore length; 0 = no normalization |
 | `alpha` (0.5) | per query | favor vector similarity | favor keyword relevance |
 | `rrf_k` (60) | per query | reward cross-leg agreement further down each list | trust each leg's top hits more |
 | `window_mult` (3) | per query | let documents deep in both legs still win on fusion | retrieve less per leg |
@@ -533,35 +537,35 @@ Two non-obvious properties worth knowing before tuning:
 
 ## Reading Back the Config
 
-The recorded BM25 config — `k1`, `b`, and the `analyzer_version` the corpus was indexed with — is reported on the index handle, or `null` when the index has no `full_text` field:
+The recorded BM25 config — `k1`, `b`, and the `analyzer_version` the corpus was indexed with — is reported on the collection handle, or `null` when the collection has no `full_text` field:
 
 <CodeGroup>
 ```python Python SDK icon="python"
-print(index.bm25)
+print(collection.bm25)
 # {"k1": 1.2, "b": 0.75, "analyzer_version": "en/1;sw=...;snowball-english-utf8-3.0.1"}
 
-print(index.metadata_schema)
+print(collection.metadata_schema)
 # {"title": {"filterable": False, "pattern": False, "full_text": True}, ...}
 ```
 
 ```javascript JavaScript SDK icon="js"
-console.log(await index.bm25());
+console.log(await collection.bm25());
 // {k1: 1.2, b: 0.75, analyzerVersion: "en/1;sw=...;snowball-english-utf8-3.0.1"}
 
-console.log(await index.metadataSchema());
+console.log(await collection.metadataSchema());
 // {title: {filterable: false, pattern: false, fullText: true}, ...}
 ```
 
 ```typescript TypeScript SDK icon="code"
-console.log(await index.bm25());
+console.log(await collection.bm25());
 // {k1: 1.2, b: 0.75, analyzerVersion: "en/1;sw=...;snowball-english-utf8-3.0.1"}
 
-console.log(await index.metadataSchema());
+console.log(await collection.metadataSchema());
 // {title: {filterable: false, pattern: false, fullText: true}, ...}
 ```
 
 ```go Go SDK icon="golang"
-bm25, err := index.BM25(context.Background())
+bm25, err := collection.BM25(context.Background())
 if err != nil {
     log.Fatal(err)
 }
@@ -569,7 +573,7 @@ if bm25 != nil {
     fmt.Println(bm25.K1, bm25.B, bm25.GetAnalyzerVersion())
 }
 
-schema, err := index.MetadataSchema(context.Background())
+schema, err := collection.MetadataSchema(context.Background())
 if err != nil {
     log.Fatal(err)
 }
@@ -593,12 +597,12 @@ curl -X POST "http://localhost:8000/v1/collections/describe" \
 ## Constraints and Gotchas
 
 - **`full_text` + explicit `filterable: true` is an error**, and **`full_text` + `pattern: true` is an error always**. If you need a field both text-searchable and exact-match filterable, store it twice under two names.
-- **Designations are fixed for the index's lifetime.** They currently cannot be changed after creation.
+- **Designations are fixed for the collection's lifetime.** They currently cannot be changed after creation.
 - **`order_by` cannot be combined with `text`.** Text results rank by score.
 - **Only single string values are analyzed.** A `full_text` field holding a number, boolean, object, or a *list of strings* is skipped for that item — join multi-part text into one string before upserting.
 - **Not currently supported:** phrase queries, `NOT`/exclusion, nested boolean expressions, non-English analysis, and dual-indexing a field as both analyzed and exact-match.
-- **The analyzer is versioned.** The pipeline version, stopword-list hash, and stemmer identity are stamped into the index at creation (see `analyzer_version` above). Opening an index with a build whose analyzer differs is a loud error, not silent recall loss.
-- **Multi-tenant guidance:** use index-per-tenant. Corpus statistics are per index, so co-mingling tenants behind a `tenant_id` filter gives every tenant blended term rarity — BM25 statistics are deliberately global and never scoped to a filtered subset.
+- **The analyzer is versioned.** The pipeline version, stopword-list hash, and stemmer identity are stamped into the collection at creation (see `analyzer_version` above). Opening a collection with a build whose analyzer differs is a loud error, not silent recall loss.
+- **Multi-tenant guidance:** use collection-per-tenant. Corpus statistics are per collection, so co-mingling tenants behind a `tenant_id` filter gives every tenant blended term rarity — BM25 statistics are deliberately global and never scoped to a filtered subset.
 
 ## Common Errors
 
@@ -610,7 +614,7 @@ Create-time schema violations are rejected by request validation (HTTP `422`); q
 | text query names a field that is not `full_text` | `text_fields` naming an undesignated field | Use a designated field, or drop the argument to search all |
 | text knobs require non-empty query text | `text_fields` / `text_field_weights` / `require_all_terms` set without `text` | Pass `text`, or drop the knob |
 | `full_text=true` is incompatible with an explicit `filterable=true` | Both written explicitly | Drop `filterable`, or use two fields |
-| `bm25_k1` / `bm25_b` require at least one `full_text` field | Tuning an index with no text | Designate a field, or drop the parameters |
+| `bm25_k1` / `bm25_b` require at least one `full_text` field | Tuning a collection with no text | Designate a field, or drop the parameters |
 | `order_by is not supported together with query text` | Two ordering authorities | Drop `order_by` |
 | `rrf_k must be > 0` / `window_mult must be >= 1` | Explicit `0` passed | Omit the parameter for the default |
 | `hybrid query cannot filter on a non-indexed metadata field` | Filter on a non-`filterable` / non-`pattern` field with `text` set | Move the filter to a `filterable` / `pattern` field, or drop `text` |
@@ -636,7 +640,7 @@ For more information on full-text and hybrid search, refer to the API reference:
     <Card title="Go SDK Reference" href="../../go-sdk/encrypted-index/query" icon="golang">
         API reference for `Query()` and `QueryMetadata()` in Go
     </Card>
-    <Card title="Create Index (REST API)" href="../../rest-api/client/create-index" icon="database">
+    <Card title="Create Collection (REST API)" href="../../rest-api/client/create-index" icon="database">
         Designating `full_text` fields at creation
     </Card>
 </CardGroup>

@@ -1,16 +1,18 @@
 ---
-title: "Delete Index"
+title: "Delete Collection"
 mode: "wide"
 noindex: true
 ---
 
-<Warning>Deleting an index is irreversible.</Warning>
+<Warning>Deleting a collection is irreversible.</Warning>
 
-Deletes the index and all of its data from the CyborgDB service.
+Deletes the collection and all of its data from the CyborgDB service.
 
 ```go
-func (e *EncryptedIndex) DeleteIndex(ctx context.Context) error
+func (e *Collection) DeleteCollection(ctx context.Context) error
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `DeleteCollection`. The deprecated spelling `DeleteIndex` still works but will be removed.</Note>
 
 ### Returns
 
@@ -20,10 +22,10 @@ func (e *EncryptedIndex) DeleteIndex(ctx context.Context) error
 
 <AccordionGroup>
     <Accordion title="*NotFoundError">
-        The index doesn't exist, for example because it was already deleted (HTTP `404`).
+        The collection doesn't exist, for example because it was already deleted (HTTP `404`).
     </Accordion>
     <Accordion title="*AuthenticationError">
-        The `apiKey` is invalid (HTTP `401`), or the client is using a per-user key: deleting an index requires the root key (HTTP `403`).
+        The `apiKey` is invalid (HTTP `401`), or the client is using a per-user key: deleting a collection requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="*ServiceError / *TransportError">
         The service returns `5xx` or can't be reached.
@@ -35,14 +37,14 @@ See [Errors](../errors).
 ### Example Usage
 
 ```go
-if err := index.DeleteIndex(ctx); err != nil {
+if err := collection.DeleteCollection(ctx); err != nil {
     log.Fatal(err)
 }
 
-names, err := client.ListIndexes(ctx)
+names, err := client.ListCollections(ctx)
 if err != nil {
     log.Fatal(err)
 }
-fmt.Println(slices.Contains(names, index.GetIndexName()))
+fmt.Println(slices.Contains(names, collection.GetCollectionName()))
 // Output: false
 ```

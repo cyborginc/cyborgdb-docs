@@ -1,42 +1,44 @@
 ---
-title: "Load Index"
+title: "Load Collection"
 mode: "wide"
 noindex: true
 ---
 
-Loads an existing encrypted index and returns an `EncryptedIndex` bound to it.
+Loads an existing encrypted collection and returns a `Collection` bound to it.
 
 ```typescript
-async loadIndex({
-    indexName: string,
-    indexKey?: Uint8Array,
-}): Promise<EncryptedIndex>
+async loadCollection({
+    collectionName: string,
+    encryptionKey?: Uint8Array,
+}): Promise<Collection>
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `loadCollection()` and its options are `collectionName` / `encryptionKey`. The deprecated spellings still work but log a one-time deprecation warning and will be removed: `loadIndex({ indexName, indexKey })`, and `loadCollection()` also accepts `indexKey` in place of `encryptionKey`. Passing `encryptionKey` **and** `indexKey` at once throws `CyborgDBValidationError`.</Note>
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `indexName` | `string` | - | Name of an existing index. |
-| `indexKey` | `Uint8Array` | `undefined` | _(Optional)_ The 32-byte key the index was created with. Required for SDK-supplied-key indexes; omit it for KMS-backed indexes (created with `kmsName`). |
+| `collectionName` | `string` | - | Name of an existing collection. (Deprecated alias on `loadIndex()`: `indexName`.) |
+| `encryptionKey` | `Uint8Array` | `undefined` | _(Optional)_ The 32-byte key the collection was created with. Required for SDK-supplied-key collections; omit it for KMS-backed collections (created with `kmsName`). (Deprecated alias: `indexKey`.) |
 
-<Warning>For SDK-supplied-key indexes, `indexKey` must be the exact key passed to `createIndex()`. A KMS-backed index fails to load if its `kmsName` slot is missing from the service YAML or its provider is unreachable, with `CyborgDBAuthenticationError` (HTTP `401`).</Warning>
+<Warning>For SDK-supplied-key collections, `encryptionKey` must be the exact key passed to `createCollection()`. A KMS-backed collection fails to load if its `kmsName` slot is missing from the service YAML or its provider is unreachable, with `CyborgDBAuthenticationError` (HTTP `401`).</Warning>
 
 ### Returns
 
-`Promise<EncryptedIndex>` bound to the loaded index.
+`Promise<Collection>` bound to the loaded collection.
 
 ### Exceptions
 
 <AccordionGroup>
     <Accordion title="CyborgDBValidationError">
-        `indexKey` is passed but is not 32 bytes. Thrown before any request is sent.
+        `encryptionKey` is passed but is not 32 bytes. Thrown before any request is sent.
     </Accordion>
     <Accordion title="CyborgDBNotFoundError">
-        No index named `indexName` exists, or `indexKey` doesn't match (HTTP `404`, in most cases).
+        No collection named `collectionName` exists, or `encryptionKey` doesn't match (HTTP `404`, in most cases).
     </Accordion>
     <Accordion title="CyborgDBAuthenticationError">
-        `indexKey` doesn't match an index that has vectors and is already in the service's cache, or the client's `apiKey` is missing or invalid; or, for a KMS-backed index, its KMS slot is missing or the provider call fails (HTTP `401`).
+        `encryptionKey` doesn't match a collection that has vectors and is already in the service's cache, or the client's `apiKey` is missing or invalid; or, for a KMS-backed collection, its KMS slot is missing or the provider call fails (HTTP `401`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.
@@ -48,30 +50,30 @@ async loadIndex({
 
 See [Errors](../errors) for the full hierarchy.
 
-<Note>A wrong key returns `CyborgDBAuthenticationError` (HTTP `401`) when the index has vectors and the service already has it cached, and `CyborgDBNotFoundError` (HTTP `404`) otherwise, for example on an empty index or right after the service restarts. Catch both when checking for a bad key.</Note>
+<Note>A wrong key returns `CyborgDBAuthenticationError` (HTTP `401`) when the collection has vectors and the service already has it cached, and `CyborgDBNotFoundError` (HTTP `404`) otherwise, for example on an empty collection or right after the service restarts. Catch both when checking for a bad key.</Note>
 
 ### Example Usage
 
-#### SDK-supplied-key index
+#### SDK-supplied-key collection
 
 ```typescript
 import { Client } from 'cyborgdb';
 
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'your-api-key' });
 
-// The same 32 bytes that were passed to createIndex(), e.g. stored as hex
-const indexKey = new Uint8Array(Buffer.from('your-64-character-hex-key', 'hex'));
+// The same 32 bytes that were passed to createCollection(), e.g. stored as hex
+const encryptionKey = new Uint8Array(Buffer.from('your-64-character-hex-key', 'hex'));
 
-const index = await client.loadIndex({ indexName: 'my_index', indexKey });
-console.log(await index.getIndexName());
-// Output: my_index
+const collection = await client.loadCollection({ collectionName: 'my_collection', encryptionKey });
+console.log(await collection.getCollectionName());
+// Output: my_collection
 ```
 
 `Buffer` is Node-only; in a browser or Edge runtime, decode the hex string with your own helper.
 
-#### KMS-backed index
+#### KMS-backed collection
 
 ```typescript
-// No key needed: the service unwraps it with the index's KMS provider.
-const index = await client.loadIndex({ indexName: 'kms_index' });
+// No key needed: the service unwraps it with the collection's KMS provider.
+const collection = await client.loadCollection({ collectionName: 'kms_collection' });
 ```

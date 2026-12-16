@@ -4,10 +4,10 @@ mode: "wide"
 noindex: true
 ---
 
-Finds items by metadata alone, with no query vector. `QueryMetadata` resolves the filter against the encrypted metadata index and returns the matching IDs. With `Text`, it also ranks matches by BM25 relevance. It works on untrained indexes.
+Finds items by metadata alone, with no query vector. `QueryMetadata` resolves the filter against the encrypted metadata index and returns the matching IDs. With `Text`, it also ranks matches by BM25 relevance. It works on untrained collections.
 
 ```go
-func (e *EncryptedIndex) QueryMetadata(ctx context.Context, params QueryMetadataParams) (*QueryMetadataResponse, error)
+func (e *Collection) QueryMetadata(ctx context.Context, params QueryMetadataParams) (*QueryMetadataResponse, error)
 ```
 
 ### Parameters
@@ -20,7 +20,7 @@ func (e *EncryptedIndex) QueryMetadata(ctx context.Context, params QueryMetadata
 | `TopK` | `int32` | `0` | Maximum results; `0` returns every match. Applied after `OrderBy`. |
 | `OrderBy` | `string` | `""` | Sort by a metadata field. `""` leaves results unordered. Can't be combined with `Text`. |
 | `Ascending` | `*bool` | `nil` (service default: ascending) | Sort direction when `OrderBy` is set: `cyborgdb.Bool(false)` for descending. Ignored when `OrderBy` is empty. |
-| `Text` | `*string` | `nil` | Query text for BM25 full-text ranking. Requires an index with at least one full-text field. Results then carry a score, sorted by relevance, and `Filters` act as a pre-filter. |
+| `Text` | `*string` | `nil` | Query text for BM25 full-text ranking. Requires a collection with at least one full-text field. Results then carry a score, sorted by relevance, and `Filters` act as a pre-filter. |
 | `TextFields` | `[]string` | `nil` (all full-text fields) | Full-text fields to search. |
 | `TextFieldWeights` | `[]float32` | `nil` (`1.0` each) | Weight per searched field, in the same order as `TextFields`. |
 | `RequireAllTerms` | `*bool` | `nil` (service default: `false`) | Match only items containing every query term. |
@@ -32,7 +32,7 @@ func (e *EncryptedIndex) QueryMetadata(ctx context.Context, params QueryMetadata
 
 ### Filter constraints
 
-[`Query`](./query) falls back to a post-filter over decrypted metadata when the index can't answer a filter, for pure vector queries. `QueryMetadata` has no fallback, so every filter must be answerable from the index. The index's [`MetadataSchema`](../client/create-index#metadata-schema) is therefore enforced here:
+[`Query`](./query) falls back to a post-filter over decrypted metadata when the metadata index can't answer a filter, for pure vector queries. `QueryMetadata` has no fallback, so every filter must be answerable from the metadata index. The collection's [`MetadataSchema`](../client/create-index#metadata-schema) is therefore enforced here:
 
 - `$regex` and `$contains` need a field created with `Pattern` `true`.
 - A field created with `Filterable` `false` can't be filtered on.
@@ -71,7 +71,7 @@ See [Errors](../errors).
 #### Filter only
 
 ```go
-res, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+res, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters: map[string]interface{}{"label": "dog"},
 })
 if err != nil {
@@ -86,7 +86,7 @@ fmt.Println(res.Count, ids)
 #### Operators and a result cap
 
 ```go
-res, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+res, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters: map[string]interface{}{
         "$and": []interface{}{
             map[string]interface{}{"label": "cat"},
@@ -106,7 +106,7 @@ fmt.Println(res.Ids)
 
 ```go
 // Ascending by "views" (the default)
-asc, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+asc, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters: map[string]interface{}{"label": "dog"},
     OrderBy: "views",
 })
@@ -115,7 +115,7 @@ if err != nil {
 }
 
 // Descending by "views"; TopK applies after the sort
-desc, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+desc, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters:   map[string]interface{}{"label": "dog"},
     OrderBy:   "views",
     Ascending: cyborgdb.Bool(false),
@@ -132,7 +132,7 @@ fmt.Println(asc.Ids, desc.Ids)
 
 ```go
 // "title" must have been created with Pattern set
-res, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+res, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters: map[string]interface{}{"title": map[string]interface{}{"$regex": "^intro"}},
 })
 if err != nil {
@@ -145,10 +145,10 @@ fmt.Println(res.Ids)
 #### Full-text search
 
 ```go
-// The index needs a full-text field, e.g. CreateIndexParams{TextFields: []string{"body"}}
+// The collection needs a full-text field, e.g. CreateCollectionParams{TextFields: []string{"body"}}
 text := "encrypted search"
 
-res, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{Text: &text, TopK: 5})
+res, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{Text: &text, TopK: 5})
 if err != nil {
     log.Fatal(err)
 }

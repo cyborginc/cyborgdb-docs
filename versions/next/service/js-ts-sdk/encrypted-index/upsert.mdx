@@ -4,7 +4,7 @@ mode: "wide"
 noindex: true
 ---
 
-Adds vectors to the index, or replaces existing vectors with the same ID. `upsert()` takes either an array of items or parallel arrays:
+Adds vectors to the collection, or replaces existing vectors with the same ID. `upsert()` takes either an array of items or parallel arrays:
 
 ```typescript
 async upsert({
@@ -12,9 +12,11 @@ async upsert({
     ids?: string[],                                  // Shape 2
     vectors?: number[][] | Float32Array,             // Shape 2
     metadata?: (Record<string, unknown> | null)[],   // Shape 2, optional
-    contents?: (string | null)[],                    // Shape 2, optional
+    documents?: (string | null)[],                   // Shape 2, optional
 }): Promise<UpsertResponse>
 ```
+
+<Note>v0.19 renames *contents* to *document*: an item's text field is `document`, and the parallel-array parameter is `documents`. The deprecated spellings still work but log a one-time deprecation warning and will be removed. Passing both at once — `documents` **and** `contents`, or an item with `document` **and** `contents` holding different text — throws `CyborgDBValidationError`. (An item read back by [`get()`](./get), which carries both names with the same text, upserts as is.)</Note>
 
 ### Parameters
 
@@ -29,11 +31,11 @@ Each item can contain:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `id` | `string` | Yes | Unique identifier. |
-| `vector` | `number[]` | Unless the index has an embedding model and `contents` is set | Vector data. |
-| `contents` | `string` or bytes (`Uint8Array`, `Buffer`) | No | Encrypted before storage. |
+| `vector` | `number[]` | Unless the collection has an embedding model and `document` is set | Vector data. |
+| `document` | `string` or bytes (`Uint8Array`, `Buffer`) | No | Encrypted before storage. (Deprecated alias: `contents`.) |
 | `metadata` | `object` | No | Key-value pairs for filtering. |
 
-Strings in `contents` are stored as-is; bytes are sent as their UTF-8 text. Both must be valid UTF-8 — strings with lone surrogates or bytes that aren't valid UTF-8 are rejected with `CyborgDBValidationError` before the request is sent. [`get()`](./get) returns `contents` as that same UTF-8 `string`.
+Strings in `document` are stored as-is; bytes are sent as their UTF-8 text. Both must be valid UTF-8 — strings with lone surrogates or bytes that aren't valid UTF-8 are rejected with `CyborgDBValidationError` before the request is sent. [`get()`](./get) returns `document` as that same UTF-8 `string`.
 
 <Tip>Dates in `metadata` can be passed as `Date` objects or as epoch milliseconds. The SDK converts `Date` instances to epoch ms before sending so range filters work on them. See [Dates](../types#dates).</Tip>
 
@@ -44,9 +46,9 @@ Strings in `contents` are stored as-is; bytes are sent as their UTF-8 text. Both
 | `ids` | `string[]` | - | Unique identifier for each vector. |
 | `vectors` | `number[][]` or `Float32Array` | - | Vector data. A `Float32Array` holds all vectors back to back and is sent in a faster binary format. |
 | `metadata` | `(object \| null)[]` | `undefined` | _(Optional)_ Metadata per vector, same length as `ids`. |
-| `contents` | `(string \| null)[]` | `undefined` | _(Optional)_ Contents per vector, same length as `ids`. |
+| `documents` | `(string \| null)[]` | `undefined` | _(Optional)_ Document text per vector, same length as `ids`. (Deprecated alias: `contents`.) |
 
-<Warning>Don't upsert vectors containing `NaN` or infinite values. The service stores them, and later `get` or `query` calls on that index that return vectors or distances fail with a `5xx` error.</Warning>
+<Warning>Don't upsert vectors containing `NaN` or infinite values. The service stores them, and later `get` or `query` calls on that collection that return vectors or distances fail with a `5xx` error.</Warning>
 
 ### Returns
 
@@ -56,11 +58,11 @@ Strings in `contents` are stored as-is; bytes are sent as their UTF-8 text. Both
 
 <AccordionGroup>
     <Accordion title="CyborgDBValidationError">
-        - The input matches neither shape, arrays differ in length, or an `items` or `number[][]` vector contains a non-finite number. Thrown before any request is sent. `Float32Array` input isn't checked.
+        - The input matches neither shape, arrays differ in length, an `items` or `number[][]` vector contains a non-finite number, or both a new and a deprecated name are passed (`documents` and `contents`, or an item with differing `document` and `contents`). Thrown before any request is sent. `Float32Array` input isn't checked.
         - The service rejects the items (HTTP `400`), for example a vector with the wrong dimension.
     </Accordion>
     <Accordion title="CyborgDBAuthenticationError">
-        The `indexKey` or `apiKey` is invalid, or a read-only user key is used (HTTP `401`/`403`).
+        The `encryptionKey` or `apiKey` is invalid, or a read-only user key is used (HTTP `401`/`403`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
         The service returns `5xx`.
@@ -74,9 +76,9 @@ See [Errors](../errors) for the full hierarchy.
 #### Items
 
 ```typescript
-const result = await index.upsert({
+const result = await collection.upsert({
     items: [
-        { id: 'doc1', vector: [0.1, 0.2, 0.3, 0.4], contents: 'First document' },
+        { id: 'doc1', vector: [0.1, 0.2, 0.3, 0.4], document: 'First document' },
         { id: 'doc2', vector: [0.5, 0.6, 0.7, 0.8], metadata: { category: 'news' } },
     ],
 });
@@ -87,7 +89,7 @@ console.log(result);
 #### Parallel arrays
 
 ```typescript
-await index.upsert({
+await collection.upsert({
     ids: ['vec1', 'vec2', 'vec3'],
     vectors: [
         [0.1, 0.2, 0.3, 0.4],
@@ -95,7 +97,7 @@ await index.upsert({
         [0.9, 1.0, 1.1, 1.2],
     ],
     metadata: [{ category: 'news' }, { category: 'research' }, null],
-    contents: ['First body', 'Second body', null],
+    documents: ['First body', 'Second body', null],
 });
 ```
 
@@ -108,7 +110,7 @@ const ids = ['vec4', 'vec5', 'vec6'];
 // All vectors back to back: ids.length * dim values
 const vectors = new Float32Array(ids.length * dim).map(() => Math.random());
 
-await index.upsert({ ids, vectors });
+await collection.upsert({ ids, vectors });
 ```
 
 Use a `Float32Array` when the vectors already come from a model or buffer in that form.
@@ -116,12 +118,12 @@ Use a `Float32Array` when the vectors already come from a model or buffer in tha
 #### Replace an existing item
 
 ```typescript
-await index.upsert({ items: [{ id: 'doc1', vector: [0.1, 0.2, 0.3, 0.4], metadata: { version: 1 } }] });
+await collection.upsert({ items: [{ id: 'doc1', vector: [0.1, 0.2, 0.3, 0.4], metadata: { version: 1 } }] });
 
-// Same ID: replaces the vector, contents, and metadata
-await index.upsert({ items: [{ id: 'doc1', vector: [0.2, 0.3, 0.4, 0.5], metadata: { version: 2 } }] });
+// Same ID: replaces the vector, document, and metadata
+await collection.upsert({ items: [{ id: 'doc1', vector: [0.2, 0.3, 0.4, 0.5], metadata: { version: 2 } }] });
 
-const [item] = await index.get({ ids: ['doc1'], include: ['metadata'] });
+const [item] = await collection.get({ ids: ['doc1'], include: ['metadata'] });
 console.log(item.metadata);
 // Output: { version: 2 }
 ```

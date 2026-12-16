@@ -4,13 +4,15 @@ mode: "wide"
 noindex: true
 ---
 
-Finds the nearest neighbors of one or more query vectors. With `QueryContents`, the service embeds the text first (the index needs an `EmbeddingModel`). With `Text`, the query becomes **hybrid**: BM25 full-text ranking is fused with the vector ranking.
+Finds the nearest neighbors of one or more query vectors. With `QueryDocument`, the service embeds the text first (the collection needs an `EmbeddingModel`). With `Text`, the query becomes **hybrid**: BM25 full-text ranking is fused with the vector ranking.
 
 ```go
-func (e *EncryptedIndex) Query(ctx context.Context, input QueryInput) (*QueryResponse, error)
+func (e *Collection) Query(ctx context.Context, input QueryInput) (*QueryResponse, error)
 ```
 
 `input` is either `QueryParams` (sent as JSON) or `BinaryQueryParams` (vectors sent as binary, faster for large batches).
+
+<Note>v0.19 renames *contents* to *document*: text for the service to embed is `QueryDocument`. The deprecated spelling `QueryContents` still works, but setting both returns a `*ValidationError` wrapping `ErrDocumentAndContents`.</Note>
 
 ### Parameters
 
@@ -22,14 +24,14 @@ Optional scalar fields are pointers: leave them `nil` to use the service default
 |-------|------|---------|-------------|
 | `QueryVector` | `[]float32` | `nil` | One query vector. |
 | `BatchQueryVectors` | `[][]float32` | `nil` | A batch of query vectors. Takes precedence over `QueryVector`. |
-| `QueryContents` | `*string` | `nil` | Text for the service to embed and search with. Requires an index created with `EmbeddingModel`. |
+| `QueryDocument` | `*string` | `nil` | Text for the service to embed and search with. Requires a collection created with `EmbeddingModel`. (Deprecated alias: `QueryContents`.) |
 | `TopK` | `int32` | `0` (service default: `100`) | Results to return per query. `0` means the service default. |
 | `NProbes` | `*int32` | `nil` (service default: auto) | Clusters to probe. Higher values improve recall and add latency. |
 | `Filters` | `map[string]interface{}` | `nil` | Metadata filter. See [Metadata filtering](../types#metadata-filtering). |
 | `Include` | `[]string` | `nil` (service default: `[]`) | Extra fields per result: `"distance"` and `"metadata"`. `Id` is always returned. See [Result fields](#result-fields). |
 | `Greedy` | `*bool` | `nil` (service default: `false`) | Use greedy search. |
 | `RerankMult` | `*int32` | `nil` (service default: `50`) | Stage 1 returns `TopK * RerankMult` candidates before reranking narrows them to `TopK`. |
-| `Text` | `*string` | `nil` | Query text for a BM25 leg, which makes the query hybrid. Requires an index with at least one full-text field. A query vector is still required. |
+| `Text` | `*string` | `nil` | Query text for a BM25 leg, which makes the query hybrid. Requires a collection with at least one full-text field. A query vector is still required. |
 | `TextFields` | `[]string` | `nil` (all full-text fields) | Full-text fields the BM25 leg searches. |
 | `TextFieldWeights` | `[]float32` | `nil` (`1.0` each) | Weight per searched field, in the same order as `TextFields`. |
 | `RequireAllTerms` | `*bool` | `nil` (service default: `false`) | Match only items containing every query term (AND) instead of any term (OR). |
@@ -42,7 +44,7 @@ Optional scalar fields are pointers: leave them `nil` to use the service default
 The same fields as `QueryParams`, except:
 
 - `QueryVectors [][]float32` replaces `QueryVector` and `BatchQueryVectors`.
-- There is no `QueryContents`.
+- There is no `QueryDocument`.
 
 
 ### Returns
@@ -63,14 +65,14 @@ A query with exactly one vector always returns single results, even when it's se
 | `GetScore()`, `HasScore()` | Hybrid queries only, instead of distance. Higher is more relevant. |
 | `Metadata map[string]interface{}` | When `"metadata"` is in `Include`. |
 
-`Query` never returns vectors or contents, even when they're listed in `Include`. To read them, pass the result IDs to [`Get`](./get).
+`Query` never returns vectors or documents, even when they're listed in `Include`. To read them, pass the result IDs to [`Get`](./get).
 
 ### Errors
 
 <AccordionGroup>
     <Accordion title="*ValidationError">
-        - Wraps `ErrEmptyQueryVectors`, `ErrInconsistentDimension`, or `ErrUnsupportedQueryType`. A `BinaryQueryParams` has no vectors or vectors of different lengths, or `input` is another type. Returned before any request is sent.
-        - The service rejects the query (HTTP `400`/`422`): no query input, wrong vector dimension, `Text` on an index without full-text fields, or an out-of-range `Alpha`, `RrfK`, or `WindowMult`. Other numeric parameters aren't range-checked.
+        - Wraps `ErrEmptyQueryVectors`, `ErrInconsistentDimension`, `ErrDocumentAndContents`, or `ErrUnsupportedQueryType`. A `BinaryQueryParams` has no vectors or vectors of different lengths, both `QueryDocument` and `QueryContents` are set, or `input` is another type. Returned before any request is sent.
+        - The service rejects the query (HTTP `400`/`422`): no query input, wrong vector dimension, `Text` on a collection without full-text fields, or an out-of-range `Alpha`, `RrfK`, or `WindowMult`. Other numeric parameters aren't range-checked.
     </Accordion>
     <Accordion title="*AuthenticationError">
         The `apiKey` is invalid (HTTP `401`).
@@ -87,7 +89,7 @@ See [Errors](../errors).
 #### Single vector
 
 ```go
-resp, err := index.Query(ctx, cyborgdb.QueryParams{
+resp, err := collection.Query(ctx, cyborgdb.QueryParams{
     QueryVector: []float32{0.1, 0.2, 0.3, 0.4},
     TopK:        2,
     Include:     []string{"distance", "metadata"},
@@ -107,7 +109,7 @@ for _, r := range *resp.Results.ArrayOfQueryResultItem {
 #### Batch of vectors
 
 ```go
-resp, err := index.Query(ctx, cyborgdb.QueryParams{
+resp, err := collection.Query(ctx, cyborgdb.QueryParams{
     BatchQueryVectors: [][]float32{
         {0.1, 0.2, 0.3, 0.4},
         {0.5, 0.6, 0.7, 0.8},
@@ -129,7 +131,7 @@ for i, results := range *resp.Results.ArrayOfArrayOfQueryResultItem {
 #### BinaryQueryParams
 
 ```go
-resp, err := index.Query(ctx, cyborgdb.BinaryQueryParams{
+resp, err := collection.Query(ctx, cyborgdb.BinaryQueryParams{
     QueryVectors: [][]float32{
         {0.1, 0.2, 0.3, 0.4},
         {0.5, 0.6, 0.7, 0.8},
@@ -146,10 +148,10 @@ fmt.Println(len(*resp.Results.ArrayOfArrayOfQueryResultItem))
 #### Text, embedded by the service
 
 ```go
-// The index must have been created with EmbeddingModel
+// The collection must have been created with EmbeddingModel
 text := "machine learning in healthcare"
 
-resp, err := index.Query(ctx, cyborgdb.QueryParams{QueryContents: &text, TopK: 3})
+resp, err := collection.Query(ctx, cyborgdb.QueryParams{QueryDocument: &text, TopK: 3})
 if err != nil {
     log.Fatal(err)
 }
@@ -160,13 +162,13 @@ for _, r := range *resp.Results.ArrayOfQueryResultItem {
 
 #### Hybrid (BM25 + vector)
 
-The index needs at least one full-text field, set with `TextFields` or `FullText` in [`CreateIndex`](../client/create-index#metadata-schema).
+The collection needs at least one full-text field, set with `TextFields` or `FullText` in [`CreateCollection`](../client/create-index#metadata-schema).
 
 ```go
 text := "encrypted search"
 alpha := 0.5
 
-resp, err := index.Query(ctx, cyborgdb.QueryParams{
+resp, err := collection.Query(ctx, cyborgdb.QueryParams{
     QueryVector: []float32{0.1, 0.2, 0.3, 0.4},
     Text:        &text,
     Alpha:       &alpha,
@@ -192,7 +194,7 @@ nProbes := int32(5)
 rerankMult := int32(20)
 greedy := true
 
-resp, err := index.Query(ctx, cyborgdb.QueryParams{
+resp, err := collection.Query(ctx, cyborgdb.QueryParams{
     QueryVector: []float32{0.1, 0.2, 0.3, 0.4},
     TopK:        20,
     NProbes:     &nProbes,

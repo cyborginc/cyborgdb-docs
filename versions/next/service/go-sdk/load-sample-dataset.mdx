@@ -95,22 +95,22 @@ func main() {
     // Output: quickstart-75k 75000 128 euclidean
 
     dim := int32(dataset.Dimension)
-    index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-        IndexName: "demo",
-        IndexKey:  key,
-        Dimension: &dim,
-        Metric:    &dataset.Metric,
+    collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+        CollectionName: "demo",
+        EncryptionKey:  key,
+        Dimension:      &dim,
+        Metric:         &dataset.Metric,
     })
     if err != nil {
         log.Fatal(err)
     }
 
-    if err := index.Upsert(ctx, dataset.Items); err != nil {
+    if err := collection.Upsert(ctx, dataset.Items); err != nil {
         log.Fatal(err)
     }
 
     // Similarity search with a bundled query vector
-    resp, err := index.Query(ctx, cyborgdb.QueryParams{QueryVector: dataset.SampleQueries[0], TopK: 5})
+    resp, err := collection.Query(ctx, cyborgdb.QueryParams{QueryVector: dataset.SampleQueries[0], TopK: 5})
     if err != nil {
         log.Fatal(err)
     }
@@ -121,7 +121,7 @@ func main() {
     example := dataset.ExampleFilters[0]
     fmt.Println(example.Name, example.Filter)
     // Output: Equality filter (string field) map[string:string_0]
-    if _, err := index.Query(ctx, cyborgdb.QueryParams{QueryVector: dataset.SampleQueries[0], Filters: example.Filter}); err != nil {
+    if _, err := collection.Query(ctx, cyborgdb.QueryParams{QueryVector: dataset.SampleQueries[0], Filters: example.Filter}); err != nil {
         log.Fatal(err)
     }
 }

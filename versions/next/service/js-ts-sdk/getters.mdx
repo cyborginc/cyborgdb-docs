@@ -3,18 +3,20 @@ title: "Getters"
 noindex: true
 ---
 
-`EncryptedIndex` exposes index settings and training status as async methods. Every getter except `getIndexName()` calls the service's describe or training-status endpoint.
+`Collection` exposes collection settings and training status as async methods. Every getter except `getCollectionName()` calls the service's describe or training-status endpoint.
 
-## getIndexName
+<Note>v0.19 renames *index* to *collection*: the name getter is `getCollectionName()`. The deprecated `getIndexName()` still works but logs a one-time deprecation warning and will be removed.</Note>
+
+## getCollectionName
 
 ```typescript
-async getIndexName(): Promise<string>
+async getCollectionName(): Promise<string>
 ```
 
-The index's name. Read locally, with no network call.
+The collection's name. Read locally, with no network call. (Deprecated alias: `getIndexName()`.)
 
 ```typescript
-console.log(await index.getIndexName());
+console.log(await collection.getCollectionName());
 // Output: my-vectors
 ```
 
@@ -26,10 +28,10 @@ console.log(await index.getIndexName());
 async getDimension(): Promise<number>
 ```
 
-Vector dimensionality. Returns `0` if the index was created without a `dimension` and nothing has been upserted yet. Once non-zero, the value is cached and later calls don't reach the service.
+Vector dimensionality. Returns `0` if the collection was created without a `dimension` and nothing has been upserted yet. Once non-zero, the value is cached and later calls don't reach the service.
 
 ```typescript
-console.log(await index.getDimension());
+console.log(await collection.getDimension());
 // Output: 384
 ```
 
@@ -44,7 +46,7 @@ async getMetric(): Promise<string>
 Distance metric: `'euclidean'`, `'squared_euclidean'`, or `'cosine'`. Cached after the first call.
 
 ```typescript
-console.log(await index.getMetric());
+console.log(await collection.getMetric());
 // Output: euclidean
 ```
 
@@ -56,11 +58,27 @@ console.log(await index.getMetric());
 async getNLists(): Promise<number>
 ```
 
-Number of IVF lists. `1` for an untrained index; the trained list count after [`train()`](./encrypted-index/train). Fetched from the service on every call.
+Number of IVF lists. `1` for an untrained collection; the trained list count after [`train()`](./encrypted-index/train). Fetched from the service on every call.
 
 ```typescript
-console.log(await index.getNLists());
+console.log(await collection.getNLists());
 // Output: 1
+```
+
+---
+
+## describe
+
+```typescript
+async describe(): Promise<CollectionDescription>
+```
+
+The collection's configuration and state from one describe call: `collectionName`, `indexType`, `dimension`, `metric`, `storagePrecision`, `nLists`, `trainingState` (`'untrained'`, `'training'`, or `'trained'`), `metadataSchema`, `bm25`, and — only when the collection has one — `embeddingModel`. `indexName` repeats `collectionName` under its deprecated name.
+
+```typescript
+const info = await collection.describe();
+console.log(info.collectionName, info.trainingState, info.storagePrecision);
+// Output: my-vectors untrained float32
 ```
 
 ---
@@ -71,10 +89,10 @@ console.log(await index.getNLists());
 async metadataSchema(): Promise<{ [field: string]: Required<MetadataFieldPolicy> }>
 ```
 
-The per-field indexing policy set with `metadataSchema` or `textFields` in [`createIndex()`](./client/create-index#metadata-schema). Each entry has all three settings filled in: `filterable`, `pattern`, and `fullText`. `{}` when the index uses the default policy. Fetched on every call.
+The per-field indexing policy set with `metadataSchema` or `textFields` in [`createCollection()`](./client/create-index#metadata-schema). Each entry has all three settings filled in: `filterable`, `pattern`, and `fullText`. `{}` when the collection uses the default policy. Fetched on every call.
 
 ```typescript
-console.log(await index.metadataSchema());
+console.log(await collection.metadataSchema());
 // Output: { body: { filterable: false, pattern: false, fullText: true } }
 ```
 
@@ -83,19 +101,19 @@ console.log(await index.metadataSchema());
 ## bm25
 
 ```typescript
-async bm25(): Promise<BM25Config | null>
+async bm25(): Promise<BM25Description | null>
 ```
 
-The index's BM25 settings, or `null` when it has no full-text fields.
+The collection's BM25 settings, or `null` when it has no full-text fields.
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `k1` | `number` | Term-frequency saturation. |
 | `b` | `number` | Length normalization. |
-| `analyzerVersion` | `string \| null` | Text analyzer the index was built with. |
+| `analyzerVersion` | `string \| null` | Text analyzer the collection was built with. |
 
 ```typescript
-console.log(await index.bm25());
+console.log(await collection.bm25());
 // Output:
 // {
 //   k1: 1.2,
@@ -112,11 +130,11 @@ console.log(await index.bm25());
 async isTrained(): Promise<boolean>
 ```
 
-`true` if the index has been trained. Fetched on every call.
+`true` if the collection has been trained. Fetched on every call.
 
 ```typescript
-if (!(await index.isTrained())) {
-    await index.train();
+if (!(await collection.isTrained())) {
+    await collection.train();
 }
 ```
 
@@ -128,11 +146,11 @@ if (!(await index.isTrained())) {
 async isTraining(): Promise<boolean>
 ```
 
-`true` while the service is training this index or has it queued for training. Requires the root key: with a per-user key the service returns HTTP `403` and the SDK throws `CyborgDBAuthenticationError`.
+`true` while the service is training this collection or has it queued for training. Requires the root key: with a per-user key the service returns HTTP `403` and the SDK throws `CyborgDBAuthenticationError`.
 
 ```typescript
-while (await index.isTraining()) {
+while (await collection.isTraining()) {
     await new Promise((resolve) => setTimeout(resolve, 5000));
 }
-console.log(await index.isTrained());
+console.log(await collection.isTrained());
 ```

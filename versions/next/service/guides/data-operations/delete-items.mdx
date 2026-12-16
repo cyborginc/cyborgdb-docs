@@ -5,42 +5,42 @@ mode: "wide"
 noindex: true
 ---
 
-You can delete items from an encrypted index using `delete()`:
+You can delete items from an encrypted collection using `delete()`:
 
 <CodeGroup>
 ```python Python SDK icon="python"
 # IDs of items to delete
 ids_to_delete = ["item1", "item2", "item3"]
 
-# Delete items from the encrypted index
-index.delete(ids_to_delete)
+# Delete items from the encrypted collection
+collection.delete(ids_to_delete)
 ```
 
 ```javascript JavaScript SDK icon="js"
 // IDs of items to delete
 const idsToDelete = ["item1", "item2", "item3"];
 
-// Delete items from the encrypted index
-await index.delete({ ids: idsToDelete });
+// Delete items from the encrypted collection
+await collection.delete({ ids: idsToDelete });
 ```
 
 ```typescript TypeScript SDK icon="code"
-import { DeleteParams } from 'cyborgdb';
+import { DeleteRequest } from 'cyborgdb';
 
 // IDs of items to delete
 const idsToDelete: string[] = ["item1", "item2", "item3"];
 
-// Delete items from the encrypted index
-const params: DeleteParams = { ids: idsToDelete };
-await index.delete(params);
+// Delete items from the encrypted collection
+const params: DeleteRequest = { ids: idsToDelete };
+await collection.delete(params);
 ```
 
 ```go Go SDK icon="golang"
 // IDs of items to delete
 idsToDelete := []string{"item1", "item2", "item3"}
 
-// Delete items from the encrypted index
-err := index.Delete(context.Background(), idsToDelete)
+// Delete items from the encrypted collection
+err := collection.Delete(context.Background(), idsToDelete)
 if err != nil {
     log.Fatal(err)
 }
@@ -51,7 +51,7 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here",
        "ids": ["item1", "item2", "item3"]
      }'
@@ -60,11 +60,11 @@ curl -X POST "http://localhost:8000/v1/vectors/delete" \
 
 <Warning>This operation is irreversible. Once you delete an item, you cannot recover it.</Warning>
 
-<Note>The REST example above uses the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
+<Note>The example above uses the v0.19 names `collection_name` / `encryption_key`; the deprecated `index_name` / `index_key` still work — send either name, not both.</Note>
 
 ## API Reference
 
-For more information on deleting items from an encrypted index, refer to the API reference:
+For more information on deleting items from an encrypted collection, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/encrypted-index/delete" icon="rectangle-terminal">

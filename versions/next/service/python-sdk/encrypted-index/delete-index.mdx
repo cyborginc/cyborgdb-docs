@@ -1,16 +1,18 @@
 ---
-title: "Delete Index"
+title: "Delete Collection"
 mode: "wide"
 noindex: true
 ---
 
-<Warning>Deleting an index is irreversible.</Warning>
+<Warning>Deleting a collection is irreversible.</Warning>
 
-Deletes the index and all of its data from the CyborgDB service.
+Deletes the collection and all of its data from the CyborgDB service.
 
 ```python
-index.delete_index()
+collection.delete_collection()
 ```
+
+<Note>v0.19 renames *index* to *collection*: this method is `delete_collection()`. The deprecated spelling `delete_index()` still works but emits a `DeprecationWarning` and will be removed.</Note>
 
 ### Returns
 
@@ -20,10 +22,10 @@ index.delete_index()
 
 <AccordionGroup>
     <Accordion title="cyborgdb.NotFoundError">
-        The index doesn't exist, for example because it was already deleted (HTTP `404`).
+        The collection doesn't exist, for example because it was already deleted (HTTP `404`).
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        The `index_key` or `api_key` is invalid (HTTP `401`), or the client is using a per-user key: deleting an index requires the root key (HTTP `403`).
+        The `encryption_key` or `api_key` is invalid (HTTP `401`), or the client is using a per-user key: deleting a collection requires the root key (HTTP `403`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
         The service returns `5xx` or can't be reached.
@@ -35,7 +37,7 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```python
-index.delete_index()
-print(index.index_name in client.list_indexes())
+collection.delete_collection()
+print(collection.collection_name in client.list_collections())
 # Output: False
 ```

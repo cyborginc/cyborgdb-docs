@@ -66,31 +66,31 @@ dataset = cyborgdb.load_sample_dataset()
 import cyborgdb
 
 client = cyborgdb.Client('http://localhost:8000', 'your-api-key')
-index_key = client.generate_key()
+encryption_key = client.generate_key()
 
 # Load the sample dataset (downloads on first use, cached afterwards)
 dataset = cyborgdb.load_sample_dataset()
 print(dataset.name, dataset.count, dataset.dimension, dataset.metric)
 # Output: quickstart-75k 75000 128 euclidean
 
-index = client.create_index(
-    index_name="demo",
-    index_key=index_key,
+collection = client.create_collection(
+    collection_name="demo",
+    encryption_key=encryption_key,
     dimension=dataset.dimension,
     metric=dataset.metric,
 )
 
-# Populate the index
-index.upsert(dataset.items)
+# Populate the collection
+collection.upsert(dataset.items)
 
 # Run a similarity search with a bundled query vector
-results = index.query(query_vectors=dataset.sample_queries[0], top_k=5)
+results = collection.query(query_vectors=dataset.sample_queries[0], top_k=5)
 
 # Try a curated metadata filter
 example = dataset.example_filters[0]
 print(example["name"], example["filter"])
 # Output: Equality filter (string field) {'string': 'string_0'}
-results = index.query(
+results = collection.query(
     query_vectors=dataset.sample_queries[0],
     filters=example["filter"],
 )

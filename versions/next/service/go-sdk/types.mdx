@@ -3,9 +3,11 @@ title: "Types"
 noindex: true
 ---
 
-## Index configuration
+<Note>v0.19 renames *index* to *collection* and *contents* to *document*. The parameter struct is `CreateCollectionParams` (`CollectionName` / `EncryptionKey`), the handle type is `Collection`, and an item's text is its `Document`. The deprecated types and fields — `CreateIndexParams` (`IndexName` / `IndexKey`), `EncryptedIndex`, `IndexDescription`, `VectorItem.Contents` — still work but will be removed.</Note>
 
-These fields of [`CreateIndexParams`](./client/create-index#createindexparams) configure the index. There is no `IndexConfig` field and no `IndexIVFFlat` / `IndexIVFPQ` / `IndexIVFSQ` helpers.
+## Collection configuration
+
+These fields of [`CreateCollectionParams`](./client/create-index#createcollectionparams) configure the collection. There is no `IndexConfig` field and no `IndexIVFFlat` / `IndexIVFPQ` / `IndexIVFSQ` helpers.
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
@@ -32,10 +34,10 @@ type MetadataFieldPolicy struct {
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `IndexKey` | `[]byte` | 32-byte key (`KeySize`) for the SDK-supplied-key path. Pass it again on every `LoadIndex`. The SDK sends it to the service as hex. |
+| `EncryptionKey` | `[]byte` | 32-byte key (`KeySize`) for the SDK-supplied-key path. Pass it again on every `LoadCollection`. The SDK sends it to the service as hex. (Deprecated alias: `IndexKey`, on `CreateIndexParams`.) |
 | `KmsName` | `*string` | Name of a `kms.registry` entry in the service YAML. The service generates and wraps the key; later calls pass a `nil` key. |
 
-Set exactly one of the two in `CreateIndexParams`; setting both returns a `*ValidationError`.
+Set exactly one of the two in `CreateCollectionParams`; setting both returns a `*ValidationError`.
 
 ## VectorItem
 
@@ -43,8 +45,9 @@ The element type of `VectorItems`, the JSON form of [`Upsert`](./encrypted-index
 
 ```go
 item := cyborgdb.VectorItem{
-    Id:     "unique_identifier",
-    Vector: []float32{0.1, 0.2, 0.3, 0.4},
+    Id:       "unique_identifier",
+    Vector:   []float32{0.1, 0.2, 0.3, 0.4},
+    Document: cyborgdb.String("Text stored with the item"),
     Metadata: map[string]interface{}{
         "category":     "research",
         "author":       "Dr. Smith",
@@ -55,7 +58,7 @@ item := cyborgdb.VectorItem{
 _ = item
 ```
 
-Set `VectorItem.Contents` with `item.SetContentsString(s)`, as shown in [Upsert](./encrypted-index/upsert#set-contents-on-a-vectoritem). The contents type is exported as `cyborgdb.Contents`.
+`Document` holds the item's text, as a `*string`; `item.SetDocument(s)` sets it. The deprecated `Contents` field (type `cyborgdb.Contents`, set with `item.SetContentsString(s)`) is still accepted and reaches the wire as the document, but setting both with different text returns a `*ValidationError` wrapping `ErrDocumentAndContents`. See [Upsert](./encrypted-index/upsert#set-a-document-on-a-vectoritem).
 
 ## Query result
 
@@ -104,11 +107,11 @@ type BM25Config struct {
 | Field | `Get` | `Query` |
 |-------|-------|---------|
 | `vector` | Yes (default) | Not returned |
-| `contents` | Yes (default) | Not returned |
+| `document` | Yes (default) | Not returned |
 | `metadata` | Yes (default) | Yes |
 | `distance` | - | Yes |
 
-`Get` with a `nil` include returns `vector`, `contents`, and `metadata`; `Query` with a `nil` `Include` returns only the ID.
+`Get` with a `nil` include returns `vector`, `document`, and `metadata`; `Query` with a `nil` `Include` returns only the ID. `contents` is the deprecated spelling of `document` on `Get`; the SDK sends it as `document`.
 
 ## Metadata filtering
 
@@ -132,7 +135,7 @@ type BM25Config struct {
 | `$nor` | No sub-filter matches | `{"$nor": [{"status": "draft"}, {"status": "deleted"}]}` |
 | `$not` | The sub-filter doesn't match. Takes one filter object, at the top level. | `{"$not": {"price": {"$gt": 100}}}` |
 
-The examples are shown as JSON; in Go, each object is a `map[string]interface{}` and each array a `[]interface{}`. `$gt`, `$gte`, `$lt`, and `$lte` require a number; any other value returns a `*ValidationError`. `$not` can't be nested inside a field. `$regex` and `$contains` resolve from the index only on fields created with `Pattern` `true`: `Query` falls back to a slower post-filter otherwise, and `QueryMetadata` rejects the filter.
+The examples are shown as JSON; in Go, each object is a `map[string]interface{}` and each array a `[]interface{}`. `$gt`, `$gte`, `$lt`, and `$lte` require a number; any other value returns a `*ValidationError`. `$not` can't be nested inside a field. `$regex` and `$contains` resolve from the metadata index only on fields created with `Pattern` `true`: `Query` falls back to a slower post-filter otherwise, and `QueryMetadata` rejects the filter.
 
 ### Example
 
@@ -157,7 +160,7 @@ CyborgDB has no date type. Store dates in metadata as integer milliseconds since
 ```go
 published := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
 
-err := index.Upsert(ctx, cyborgdb.VectorItems{
+err := collection.Upsert(ctx, cyborgdb.VectorItems{
     {Id: "doc1", Vector: []float32{0.1, 0.2, 0.3, 0.4}, Metadata: map[string]interface{}{"published": published}},
 })
 if err != nil {
@@ -166,7 +169,7 @@ if err != nil {
 
 // Everything published on or after 2026-01-01
 start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-res, err := index.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
+res, err := collection.QueryMetadata(ctx, cyborgdb.QueryMetadataParams{
     Filters: map[string]interface{}{"published": map[string]interface{}{"$gte": start}},
 })
 if err != nil {
@@ -181,7 +184,7 @@ fmt.Println(res.Ids)
 Values come back as `float64` after JSON decoding, not as a `time.Time`. Convert one back to a `time.Time` with:
 
 ```go
-res, err := index.Get(ctx, []string{"doc1"}, []string{"metadata"})
+res, err := collection.Get(ctx, []string{"doc1"}, []string{"metadata"})
 if err != nil {
     log.Fatal(err)
 }
@@ -206,7 +209,7 @@ fmt.Println(time.UnixMilli(ms).UTC())
 | `QueryInput` | Interface implemented by `QueryParams` and `BinaryQueryParams` | [`Query`](./encrypted-index/query) |
 | `QueryMetadataParams` | `Filters`, `TopK`, `OrderBy`, `Ascending *bool`, and the text-search fields | [`QueryMetadata`](./encrypted-index/query-metadata) |
 | `TrainParams` | `NLists`, `BatchSize`, `MaxIters`, `MaxMemory` (`*int32`), `Tolerance` (`*float64`) | [`Train`](./encrypted-index/train) |
-| `GetResponse` | `Results []GetResultItemModel`: `Id`, `Vector`, `Metadata`, `GetContents()` | [`Get`](./encrypted-index/get) |
+| `GetResponse` | `Results []GetResultItem`: `Id`, `Vector`, `Metadata`, `GetDocument()` | [`Get`](./encrypted-index/get) |
 | `ListIDsResponse` | `Ids []string`, `Count int32` | [`ListIDs`](./encrypted-index/list-ids) |
 | `CreatedUser` | `UserID`, `APIKey` (`string`) | [`CreateUser`](./encrypted-index/users) |
 | `UserInfo` | `UserID string`, `Permissions []string` | [`ListUsers`](./encrypted-index/users) |
