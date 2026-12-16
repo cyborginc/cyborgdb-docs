@@ -125,10 +125,10 @@ service:
                                                    # fails to answer, how long its slot fails fast
                                                    # before one call probes it again.
 
-# ---- Per-index KMS registry (optional; required only if any index uses kms_name) ----
+# ---- Per-collection KMS registry (optional; required only if any collection uses kms_name) ----
 kms:
   registry:
-    # Each child is a named slot referenced by create_index(kms_name=...).
+    # Each child is a named slot referenced by create_collection(kms_name=...).
     <slot-name>:
       provider: aws-kms                            # aws-kms | aws. REQUIRED per slot.
                                                    #   aws-kms — AWS KMS (HSM-managed KEK).

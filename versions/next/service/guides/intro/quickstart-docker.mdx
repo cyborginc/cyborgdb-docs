@@ -259,7 +259,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
     </Step>
 
     <Step title="Run Your First Query">
-        With the service running, install the Python client and complete a full connect → index → upsert → query loop:
+        With the service running, install the Python client and complete a full connect → create → upsert → query loop:
 
         ```bash
         pip install cyborgdb
@@ -272,40 +272,46 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
         # Connect to the running service.
         client = cyborgdb.Client(base_url="http://localhost:8000")
 
-        # Generate an encryption key for the index.
+        # Generate an encryption key for the collection.
         # WARNING: store this key securely — data encrypted with a lost key is unrecoverable.
-        index_key = secrets.token_bytes(32)
+        encryption_key = secrets.token_bytes(32)
 
-        # Create an encrypted index.
-        index = client.create_index(index_name="my_index", index_key=index_key)
+        # Create an encrypted collection.
+        collection = client.create_collection(
+            collection_name="my_collection", encryption_key=encryption_key
+        )
 
         # Upsert some items.
         items = [
-            {"id": "item_1", "vector": [0.1, 0.2, 0.3, 0.4], "contents": "Hello!"},
-            {"id": "item_2", "vector": [0.5, 0.6, 0.7, 0.8], "contents": "Bonjour!"},
-            {"id": "item_3", "vector": [0.9, 0.10, 0.11, 0.12], "contents": "Hola!"},
+            {"id": "item_1", "vector": [0.1, 0.2, 0.3, 0.4], "document": "Hello!"},
+            {"id": "item_2", "vector": [0.5, 0.6, 0.7, 0.8], "document": "Bonjour!"},
+            {"id": "item_3", "vector": [0.9, 0.10, 0.11, 0.12], "document": "Hola!"},
         ]
-        index.upsert(items)
+        collection.upsert(items)
 
-        # Query — include distance + metadata, then chain get() for contents.
-        results = index.query(
+        # Query — include distance + metadata, then chain get() for documents.
+        results = collection.query(
             query_vectors=[0.1, 0.2, 0.3, 0.4],
             top_k=2,
             include=["distance", "metadata"],
         )
-        top_items = index.get([r["id"] for r in results])
+        top_items = collection.get([r["id"] for r in results])
         by_id = {item["id"]: item for item in top_items}
         for r in results:
-            contents = by_id[r["id"]]["contents"]
-            print(f"ID: {r['id']}  Distance: {r['distance']:.4f}  Contents: {contents}")
+            document = by_id[r["id"]]["document"]
+            print(f"ID: {r['id']}  Distance: {r['distance']:.4f}  Document: {document}")
         ```
 
+        <Note>
+        v0.19 renames *index* to *collection*: `create_collection(collection_name=..., encryption_key=...)` replaces `create_index(index_name=..., index_key=...)`, and the item's text field is `document` (was `contents`). The deprecated spellings still work with a `DeprecationWarning`.
+        </Note>
+
         <Warning>
-        **Store `index_key` before you upsert any data.** CyborgDB has no key-recovery path — data encrypted with a lost key is unrecoverable. For anything past evaluation, keep the key in AWS Secrets Manager, Vault, or your KMS. See [Managing Keys](../advanced/managing-keys).
+        **Store `encryption_key` before you upsert any data.** CyborgDB has no key-recovery path — data encrypted with a lost key is unrecoverable. For anything past evaluation, keep the key in AWS Secrets Manager, Vault, or your KMS. See [Managing Keys](../advanced/managing-keys).
         </Warning>
 
         <Note>
-        `index_key` is a 32-byte per-index encryption key you generate and hold. It's separate from `CYBORGDB_LICENSE_KEY` (the core license key) and `CYBORGDB_ROOT_API_KEY` (service authentication).
+        `encryption_key` is a 32-byte per-collection encryption key you generate and hold. It's separate from `CYBORGDB_LICENSE_KEY` (the core license key) and `CYBORGDB_ROOT_API_KEY` (service authentication).
         </Note>
     </Step>
 

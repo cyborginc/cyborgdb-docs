@@ -1,15 +1,15 @@
 ---
-title: "Configure an Encrypted Index"
-sidebarTitle: "Configure Index"
+title: "Configure an Encrypted Collection"
+sidebarTitle: "Configure Collection"
 mode: "wide"
 noindex: true
 ---
 
 <Note>
-CyborgDB Service uses a single IVF index type; there are no separate `IVFFlat`, `IVFPQ`, or `IVFSQ` types and no `index_config` argument. Configuration is expressed as flat parameters on `create_index`.
+CyborgDB Service uses a single IVF index type; there are no separate `IVFFlat`, `IVFPQ`, or `IVFSQ` types and no `index_config` argument. Configuration is expressed as flat parameters on `create_collection` (deprecated name: `create_index`).
 </Note>
 
-CyborgDB Service stores every encrypted index as an inverted-file (IVF) index whose data is persisted by the service's configured storage backend (`disk` or `s3`). The four knobs you control at create time are:
+CyborgDB Service backs every encrypted collection with an inverted-file (IVF) index whose data is persisted by the service's configured storage backend (`disk` or `s3`). The four knobs you control at create time are:
 
 | Parameter | Default | What it controls |
 |---|---|---|
@@ -22,7 +22,7 @@ Two more parameters control key management — they are mutually exclusive, and 
 
 | Parameter | When to use it |
 |---|---|
-| `encryption_key` | SDK-supplied KEK path. You generate and persist a 32-byte key locally; the service records the index as `provider: none`. The same key must be supplied again when you load the index (and on every REST call). Deprecated REST name: `index_key`; the current SDKs' parameter is still `index_key` / `indexKey` / `IndexKey`. |
+| `encryption_key` | SDK-supplied KEK path. You generate and persist a 32-byte key locally; the service records the collection as `provider: none`. The same key must be supplied again when you load the collection (and on every REST call). Deprecated alias (REST and SDKs): `index_key` / `indexKey` / `IndexKey` — still accepted with a deprecation warning, but not together with the new name. |
 | `kms_name` | KMS-backed path. References a named entry in the service YAML's `kms.registry` (e.g. `aws-kms` or `aws`). The service generates the KEK, wraps it via the named provider, and persists the envelope. The SDK never sees the plaintext key. |
 
 See [KMS & BYOK](./kms-byok) for the registry schema and [Managing Encryption Keys](./managing-keys) for the SDK-supplied path.
@@ -33,11 +33,11 @@ See [KMS & BYOK](./kms-byok) for the registry schema and [Managing Encryption Ke
 from cyborgdb import Client
 
 client = Client(base_url='http://localhost:8000', api_key='your-api-key')
-index_key = client.generate_key()
+encryption_key = client.generate_key()
 
-index = client.create_index(
+collection = client.create_collection(
     'documents',
-    index_key=index_key,
+    encryption_key=encryption_key,
     dimension=384,
     metric='cosine',
 )
@@ -47,11 +47,11 @@ index = client.create_index(
 import { Client } from 'cyborgdb';
 
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'your-api-key' });
-const indexKey = client.generateKey();
+const encryptionKey = client.generateKey();
 
-const index = await client.createIndex({
-    indexName: 'documents',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'documents',
+    encryptionKey,
     dimension: 384,
     metric: 'cosine',
 });
@@ -61,18 +61,18 @@ const index = await client.createIndex({
 import "github.com/cyborginc/cyborgdb-go"
 
 client, _ := cyborgdb.NewClient("http://localhost:8000", "your-api-key")
-indexKey, _ := cyborgdb.GenerateKey()
+encryptionKey, _ := cyborgdb.GenerateKey()
 
 dimension := int32(384)
 metric := "cosine"
 
-params := &cyborgdb.CreateIndexParams{
-    IndexName: "documents",
-    IndexKey:  indexKey,
-    Dimension: &dimension,
-    Metric:    &metric,
+params := &cyborgdb.CreateCollectionParams{
+    CollectionName: "documents",
+    EncryptionKey:  encryptionKey,
+    Dimension:      &dimension,
+    Metric:         &metric,
 }
-index, _ := client.CreateIndex(context.Background(), params)
+collection, _ := client.CreateCollection(context.Background(), params)
 ```
 
 ```bash cURL icon="rectangle-terminal"
@@ -100,24 +100,24 @@ Supported values:
 
 | Value | On-disk size | Recall | When to use |
 |---|---|---|---|
-| `float32` (default) | 4 bytes / element | Highest | Most workloads, especially small/medium indexes |
-| `float16` | 2 bytes / element | Small recall loss | Large indexes where disk footprint matters more than the last 1–2% of recall |
+| `float32` (default) | 4 bytes / element | Highest | Most workloads, especially small/medium collections |
+| `float16` | 2 bytes / element | Small recall loss | Large collections where disk footprint matters more than the last 1–2% of recall |
 | `tq12` / `tq8` / `tq6` / `tq4` | 12 / 8 / 6 / 4 bits / element | Decreases with tier | TurboQuant tiers for maximum compression — `tq4` is the most aggressive (~8x smaller than `float32`, ~94% recall@100). All tiers work with every metric. |
 
 ```python Python SDK icon="python"
 # 50% smaller on-disk footprint
-index = client.create_index(
+collection = client.create_collection(
     'compact_documents',
-    index_key=index_key,
+    encryption_key=encryption_key,
     dimension=768,
     storage_precision='float16',
 )
 ```
 
 ```typescript TypeScript SDK icon="code"
-const index = await client.createIndex({
-    indexName: 'compact_documents',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'compact_documents',
+    encryptionKey,
     dimension: 768,
     storagePrecision: 'float16',
 });
@@ -127,13 +127,13 @@ const index = await client.createIndex({
 dimension := int32(768)
 precision := cyborgdb.StoragePrecisionFloat16
 
-params := &cyborgdb.CreateIndexParams{
-    IndexName:        "compact_documents",
-    IndexKey:         indexKey,
+params := &cyborgdb.CreateCollectionParams{
+    CollectionName:   "compact_documents",
+    EncryptionKey:    encryptionKey,
     Dimension:        &dimension,
     StoragePrecision: &precision,
 }
-index, _ := client.CreateIndex(context.Background(), params)
+collection, _ := client.CreateCollection(context.Background(), params)
 ```
 
 ## Automatic embeddings (`embedding_model`)
@@ -141,17 +141,17 @@ index, _ := client.CreateIndex(context.Background(), params)
 Pass a supported embedding model name and the server will embed each item's `document` text server-side on upsert, and `query_document` on query. When `embedding_model` is set, `dimension` is inferred from the model and can be omitted.
 
 ```python Python SDK icon="python"
-index = client.create_index(
+collection = client.create_collection(
     'semantic_documents',
-    index_key=index_key,
+    encryption_key=encryption_key,
     embedding_model='all-MiniLM-L6-v2',
 )
 ```
 
 ```typescript TypeScript SDK icon="code"
-const index = await client.createIndex({
-    indexName: 'semantic_documents',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'semantic_documents',
+    encryptionKey,
     embeddingModel: 'all-MiniLM-L6-v2',
 });
 ```
@@ -159,19 +159,19 @@ const index = await client.createIndex({
 ```go Go SDK icon="golang"
 embeddingModel := "all-MiniLM-L6-v2"
 
-params := &cyborgdb.CreateIndexParams{
-    IndexName:      "semantic_documents",
-    IndexKey:       indexKey,
+params := &cyborgdb.CreateCollectionParams{
+    CollectionName: "semantic_documents",
+    EncryptionKey:  encryptionKey,
     EmbeddingModel: &embeddingModel,
 }
-index, _ := client.CreateIndex(context.Background(), params)
+collection, _ := client.CreateCollection(context.Background(), params)
 ```
 
 <Tip>Embedding models are built into the service — no extra packages are required. List the supported models and their dimensions with [`GET /v1/embedding-models`](../../rest-api/client/list-embedding-models).</Tip>
 
 ## Training the index
 
-The index needs to be trained once it has enough vectors. By default, the service trains it automatically once it holds more than 65,536 vectors and retrains it as it grows (see [How automatic training works](./train-index#how-automatic-training-works)) — most callers do not need to call `train()` explicitly. See [Train an Encrypted Index](./train-index) for the manual-training path and the tuning knobs (`n_lists`, `batch_size`, `max_iters`, `tolerance`, `max_memory`).
+The collection's index needs to be trained once it has enough vectors. By default, the service trains it automatically once it holds more than 65,536 vectors and retrains it as it grows (see [How automatic training works](./train-index#how-automatic-training-works)) — most callers do not need to call `train()` explicitly. See [Train an Encrypted Collection](./train-index) for the manual-training path and the tuning knobs (`n_lists`, `batch_size`, `max_iters`, `tolerance`, `max_memory`).
 
 ## API reference
 
@@ -180,12 +180,12 @@ The index needs to be trained once it has enough vectors. By default, the servic
         `POST /v1/collections/create`
     </Card>
     <Card title="Python SDK Reference" href="../../python-sdk/client/create-index" icon="python">
-        `Client.create_index()` in Python
+        `Client.create_collection()` in Python
     </Card>
     <Card title="JS/TS SDK Reference" href="../../js-ts-sdk/client/create-index" icon="js">
-        `Client.createIndex()` in JavaScript/TypeScript
+        `Client.createCollection()` in JavaScript/TypeScript
     </Card>
     <Card title="Go SDK Reference" href="../../go-sdk/client/create-index" icon="golang">
-        `Client.CreateIndex()` in Go
+        `Client.CreateCollection()` in Go
     </Card>
 </CardGroup>

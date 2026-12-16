@@ -1,15 +1,15 @@
 ---
-title: "Per-Index KMS & BYOK"
+title: "Per-Collection KMS & BYOK"
 sidebarTitle: "KMS & BYOK"
 mode: "wide"
 noindex: true
 ---
 
-CyborgDB Service supports per-index Key Management Service
-(KMS) integration: each index can be wrapped by its own
+CyborgDB Service supports per-collection Key Management Service
+(KMS) integration: each collection can be wrapped by its own
 operator-managed key, optionally living in a customer's own AWS
 account (Bring Your Own KMS). The SDK never holds long-term
-encryption keys for KMS-backed indexes.
+encryption keys for KMS-backed collections.
 
 <Note>
 This page is service-only. The embedded libraries' KMS story is
@@ -17,10 +17,10 @@ covered separately under [Managing Encryption Keys](./managing-keys).
 </Note>
 
 <Warning>
-**When KMS-backed, omit `encryption_key` everywhere.** Migrating an index from the SDK-supplied path to KMS-backed means **removing the encryption key from every call** — `create_index`, `load_index`, `describe_index`, `train`, `upsert`, `query`, `get`, `delete`, `list_ids`, `query_metadata`, `delete_index`, and the user-management calls. The service resolves the KEK server-side from the index's stored key envelope; supplying a key for a KMS-backed index is rejected with HTTP 400 (`kind: invalid_argument`). If your code still passes a key, the rejection is loud — but worth a single search-and-clean pass before you ramp.
+**When KMS-backed, omit `encryption_key` everywhere.** Migrating a collection from the SDK-supplied path to KMS-backed means **removing the encryption key from every call** — `create_collection`, `load_collection`, `describe`, `train`, `upsert`, `query`, `get`, `delete`, `list_ids`, `query_metadata`, `delete_collection`, and the user-management calls. The service resolves the KEK server-side from the collection's stored key envelope; supplying a key for a KMS-backed collection is rejected with HTTP 400 (`kind: invalid_argument`). If your code still passes a key, the rejection is loud — but worth a single search-and-clean pass before you ramp.
 </Warning>
 
-<Note>**Renamed in this release.** The REST field `index_key` is now `encryption_key` (and the `X-Index-Key` header on user-management routes is now `X-Encryption-Key`). The deprecated names still work but may not be sent together with the new ones. This page uses the new names.</Note>
+<Note>**Renamed in this release.** The field is now `encryption_key` across the REST API and the SDKs (and the `X-Index-Key` header on user-management routes is now `X-Encryption-Key`). The deprecated names — `index_key` / `indexKey` / `IndexKey` — still work with a deprecation warning, but may not be sent together with the new ones. This page uses the new names.</Note>
 
 ## AWS access — what the service expects
 
@@ -69,19 +69,19 @@ Secrets Manager appends 6 random characters to every secret ARN, so either use t
 
 ## Model
 
-CyborgDB Service uses a two-key hierarchy per index:
+CyborgDB Service uses a two-key hierarchy per collection:
 
-- **KEK** (Key-Encryption Key, 32 bytes) — per index. Resolved
-  from the named KMS registry slot at index creation, then re-fetched
+- **KEK** (Key-Encryption Key, 32 bytes) — per collection. Resolved
+  from the named KMS registry slot at collection creation, then re-fetched
   (or unwrapped) on every load. Held in a short-lived in-process
   cache; the TTL is set by `INDEX_KEK_CACHE_TTL_SECONDS` (default
   60 s).
-- **DEK** (Data-Encryption Key, 32 bytes) — per index. Generated
-  internally at index-creation time, wrapped under the KEK with
-  AES-GCM, and persisted alongside the index. Never leaves the
+- **DEK** (Data-Encryption Key, 32 bytes) — per collection. Generated
+  internally at collection-creation time, wrapped under the KEK with
+  AES-GCM, and persisted alongside the collection. Never leaves the
   service and is never returned to clients.
 
-There are exactly two ways to provision a CyborgDB index:
+There are exactly two ways to provision a CyborgDB collection:
 
 | Mode | `kms_name` | `encryption_key` | KEK lives in… | SDK behavior |
 |------|------------|-------------|----------------|--------------|
@@ -93,9 +93,9 @@ Supplying neither is also a 400.
 
 ## YAML Registry
 
-Per-index KMS slots live in the service YAML file (not environment
+Per-collection KMS slots live in the service YAML file (not environment
 variables) under `kms.registry`. Each slot is a named entry that
-`create_index(..., kms_name=<slot>)` can reference.
+`create_collection(..., kms_name=<slot>)` can reference.
 
 ```yaml cyborgdb.yaml
 kms:
@@ -135,7 +135,7 @@ cross-account access (BYOK) — the service calls `sts:AssumeRole`
 before reaching the key.
 
 There is no registry slot for the SDK-supplied path. Omit
-`kms_name` entirely from `create_index` and supply `encryption_key`
+`kms_name` entirely from `create_collection` and supply `encryption_key`
 directly; the persisted envelope records `provider: none`.
 
 ### Caching and revocation
@@ -146,12 +146,12 @@ are cached — the SDK-supplied path always passes through. Shorter
 TTLs propagate KMS revocations (key deletion, IAM policy detach,
 trust-policy edit) faster but cost more KMS calls.
 
-To force-revoke an index globally, revoke the wrap key in the KMS
+To force-revoke a collection globally, revoke the wrap key in the KMS
 provider; cached KEKs expire within `INDEX_KEK_CACHE_TTL_SECONDS`.
 
-## Creating a KMS-backed index
+## Creating a KMS-backed collection
 
-The SDK call is unchanged except for swapping `index_key=` for
+The SDK call is unchanged except for swapping `encryption_key=` for
 `kms_name=`:
 
 <CodeGroup>
@@ -161,15 +161,15 @@ from cyborgdb import Client
 client = Client(base_url="http://localhost:8000", api_key="your-api-key")
 
 # KMS-backed: service generates and wraps the KEK; SDK never sees it
-index = client.create_index(
+collection = client.create_collection(
     "documents",
     kms_name="vendor-default",
     dimension=384,
     metric="cosine",
 )
 
-# All subsequent calls omit index_key entirely
-results = index.query(query_vectors=[0.1] * 384, top_k=5)
+# All subsequent calls omit encryption_key entirely
+results = collection.query(query_vectors=[0.1] * 384, top_k=5)
 ```
 
 ```typescript JavaScript / TypeScript icon="js"
@@ -178,15 +178,15 @@ import { Client } from "cyborgdb";
 const client = new Client({ baseUrl: "http://localhost:8000", apiKey: "your-api-key" });
 
 // KMS-backed: service generates and wraps the KEK; SDK never sees it
-const index = await client.createIndex({
-  indexName: "documents",
+const collection = await client.createCollection({
+  collectionName: "documents",
   kmsName: "vendor-default",
   dimension: 384,
   metric: "cosine",
 });
 
-// All subsequent calls omit indexKey entirely
-const results = await index.query({ queryVectors: new Array(384).fill(0.1), topK: 5 });
+// All subsequent calls omit encryptionKey entirely
+const results = await collection.query({ queryVectors: new Array(384).fill(0.1), topK: 5 });
 ```
 
 ```go Go SDK icon="golang"
@@ -205,22 +205,22 @@ if err != nil {
 }
 
 // KMS-backed: service generates and wraps the KEK; SDK never sees it
-index, err := client.CreateIndex(ctx, &cyborgdb.CreateIndexParams{
-    IndexName: "documents",
-    KmsName:   cyborgdb.String("vendor-default"),
-    Dimension: cyborgdb.Int32(384),
-    Metric:    cyborgdb.String("cosine"),
+collection, err := client.CreateCollection(ctx, &cyborgdb.CreateCollectionParams{
+    CollectionName: "documents",
+    KmsName:        cyborgdb.String("vendor-default"),
+    Dimension:      cyborgdb.Int32(384),
+    Metric:         cyborgdb.String("cosine"),
 })
 if err != nil {
     log.Fatal(err)
 }
 
-// All subsequent calls omit the index key; reopen later with client.LoadIndex(ctx, "documents", nil)
+// All subsequent calls omit the encryption key; reopen later with client.LoadCollection(ctx, "documents", nil)
 queryVector := make([]float32, 384)
 for i := range queryVector {
     queryVector[i] = 0.1
 }
-results, err := index.Query(ctx, cyborgdb.QueryParams{QueryVector: queryVector, TopK: 5})
+results, err := collection.Query(ctx, cyborgdb.QueryParams{QueryVector: queryVector, TopK: 5})
 ```
 
 ```bash cURL icon="rectangle-terminal"
@@ -237,11 +237,11 @@ curl -X POST "http://localhost:8000/v1/collections/create" \
 ```
 </CodeGroup>
 
-On every subsequent request for this index — `load_index`, `upsert`,
+On every subsequent request for this collection — `load_collection`, `upsert`,
 `query`, `delete` — the SDK omits the key. The service looks up
-the index's persisted envelope, resolves the KEK via the named KMS
+the collection's persisted envelope, resolves the KEK via the named KMS
 slot (cache hit, or fresh wrap/unwrap on miss), and uses it to
-open the index.
+open the collection.
 
 ## Bring Your Own KMS (cross-account)
 
@@ -282,7 +282,7 @@ Setup is a two-party handshake:
           --region <region>
         ```
 
-        <Warning>Keep a backup. If this secret is deleted, every index wrapped under it becomes permanently unreadable.</Warning>
+        <Warning>Keep a backup. If this secret is deleted, every collection wrapped under it becomes permanently unreadable.</Warning>
 
         **2. Create an IAM role** with this trust policy (substituting
         the operator-supplied values):
@@ -363,30 +363,30 @@ Setup is a two-party handshake:
   from the role. The service starts failing on the next cache
   miss (i.e. within `INDEX_KEK_CACHE_TTL_SECONDS`).
 - **Permanent revoke** — customer deletes the role or the secret.
-  Note: deleting the secret renders every index wrapped under it
+  Note: deleting the secret renders every collection wrapped under it
   permanently unreadable.
 
 ## Configuration changes after creation
 
 Changes to the YAML registry take effect only after a service
-restart. Each index remembers the `provider`, `key_id`, and `region`
+restart. Each collection remembers the `provider`, `key_id`, and `region`
 it was created with, and on restart the service handles changes as
 follows:
 
 - **`role_arn` / `external_id` / `role_session_name` changes** —
   picked up automatically. Nothing else to do.
 - **`provider` / `key_id` / `region` changes** — treated as a key
-  rotation. The service re-wraps each affected index under the new
+  rotation. The service re-wraps each affected collection under the new
   key on startup. The **old** key must still be reachable with the
   slot's new `role_arn` / `external_id`, so change the account and
   the key in separate steps. If a rotation fails, the service still
-  starts, but requests for that index fail until the issue is fixed;
+  starts, but requests for that collection fail until the issue is fixed;
   check the startup logs.
-- **Slot removed** — don't remove a slot while indexes still use it.
-  Requests for those indexes fail with HTTP 401 until the slot is
+- **Slot removed** — don't remove a slot while collections still use it.
+  Requests for those collections fail with HTTP 401 until the slot is
   restored.
 
-## Operating KMS-backed indexes
+## Operating KMS-backed collections
 
 This applies to every KMS slot, BYOK or not.
 
@@ -394,10 +394,10 @@ This applies to every KMS slot, BYOK or not.
 
 When a slot's key service (Secrets Manager or KMS) stops answering, times out, or fails on its own side:
 
-- **Callers get `503`, not `401`.** The body has `"kind": "unavailable"` and the response a `Retry-After` header: retry after that interval; the key is fine. A `401` still means the key itself: a slot removed from the config, access denied, or a disabled, deleted or revoked key. A request that sends no key at all for an SDK-keyed index is a `400` (`invalid_argument`).
+- **Callers get `503`, not `401`.** The body has `"kind": "unavailable"` and the response a `Retry-After` header: retry after that interval; the key is fine. A `401` still means the key itself: a slot removed from the config, access denied, or a disabled, deleted or revoked key. A request that sends no key at all for an SDK-keyed collection is a `400` (`invalid_argument`).
 - **It costs a request seconds, not minutes.** The first requests to find the provider down fail within `KMS_TIMEOUT_SECONDS` (default 10). The slot then fails its calls at once for `KMS_UNAVAILABLE_COOLDOWN_SECONDS` (default 5), after which one call is let through to check whether it is back. Success ends the outage; failure starts another cooldown.
-- **Other slots keep working.** Each slot's cooldown is tracked on its own, so one customer's KMS outage does not put another customer's slot into cooldown, and indexes that do not use KMS never wait on it. All slots share one limit of `KMS_MAX_CONCURRENT_CALLS` (default 16) KMS calls in flight, and one slot may hold at most half of it. A call past either limit fails at once with `503` and `Retry-After: 1` rather than queueing.
-- **Recently used indexes keep working for a while.** A key unwrapped in the last `INDEX_KEK_CACHE_TTL_SECONDS` (default 60) is served from memory without calling KMS.
+- **Other slots keep working.** Each slot's cooldown is tracked on its own, so one customer's KMS outage does not put another customer's slot into cooldown, and collections that do not use KMS never wait on it. All slots share one limit of `KMS_MAX_CONCURRENT_CALLS` (default 16) KMS calls in flight, and one slot may hold at most half of it. A call past either limit fails at once with `503` and `Retry-After: 1` rather than queueing.
+- **Recently used collections keep working for a while.** A key unwrapped in the last `INDEX_KEK_CACHE_TTL_SECONDS` (default 60) is served from memory without calling KMS.
 
 `/v1/health` stays `200` during an outage, so a container healthcheck or load balancer does not restart or drain replicas over something a restart cannot fix. The body says what KMS is doing:
 
@@ -430,20 +430,20 @@ The timeout, attempt count, concurrency limit, and cooldown are tunable — see 
     <Accordion title="`Wrap key not present in secrets manager`">
         The secret was deleted, or the `region` in the YAML slot
         doesn't match the region where the secret lives. Seen as
-        HTTP 502 on index creation (`...; cannot wrap`) and HTTP 401
+        HTTP 502 on collection creation (`...; cannot wrap`) and HTTP 401
         on later requests (`...; cannot unwrap`).
     </Accordion>
     <Accordion title="`Wrap key must be 32 bytes`">
         The Secrets Manager value is the wrong size. Replace with
         exactly 32 random bytes.
     </Accordion>
-    <Accordion title="Index creation: `Supply exactly one of encryption_key or kms_name, not both`">
+    <Accordion title="Collection creation: `Supply exactly one of encryption_key or kms_name, not both`">
         Supplying both fields is rejected with HTTP 400 regardless
-        of provider type. Pick one path per index. Supplying neither
+        of provider type. Pick one path per collection. Supplying neither
         is also a 400 (`encryption_key must be 32 bytes, got 0`).
     </Accordion>
     <Accordion title="`collection '<name>' is KMS-backed and the service resolves its key`">
-        A request for a KMS-backed index included `encryption_key`
+        A request for a KMS-backed collection included `encryption_key`
         (HTTP 400, `kind: invalid_argument`). Remove it from the call.
     </Accordion>
     <Accordion title="`unknown kms_name`">
@@ -463,4 +463,4 @@ The timeout, attempt count, concurrency limit, and cooldown are tunable — see 
 
 - [Environment Variables](./env-vars) — full configuration reference, including `INDEX_KEK_CACHE_TTL_SECONDS`.
 - [Managing Encryption Keys](./managing-keys) — the SDK-supplied (`provider: none`) path and the legacy "client decrypts via KMS" pattern.
-- [Create Index](../encrypted-indexes/create-index) — the `kms_name` parameter and the SDK-supplied alternative.
+- [Create Collection](../encrypted-indexes/create-index) — the `kms_name` parameter and the SDK-supplied alternative.

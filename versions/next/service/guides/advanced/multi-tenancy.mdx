@@ -5,7 +5,7 @@ mode: "wide"
 noindex: true
 ---
 
-CyborgDB Service ships with an **operator-side multi-tenancy model** built on cryptographic isolation: each index is wrapped by its own key, and per-user API keys hold their own wrapped data-encryption keys (DEKs). Permissions aren't stored as a policy blob — the **set of wrapped DEKs a user holds *is* their permission set**, enforced cryptographically on every request.
+CyborgDB Service ships with an **operator-side multi-tenancy model** built on cryptographic isolation: each collection is wrapped by its own key, and per-user API keys hold their own wrapped data-encryption keys (DEKs). Permissions aren't stored as a policy blob — the **set of wrapped DEKs a user holds *is* their permission set**, enforced cryptographically on every request.
 
 This page is the operator playbook: how to enable RBAC, mint and revoke users, and the constraints to be aware of.
 
@@ -14,7 +14,7 @@ This page is the operator playbook: how to enable RBAC, mint and revoke users, a
 | Mode | Enabled by | Who can call what |
 |---|---|---|
 | **Unauthenticated (default)** | `CYBORGDB_ROOT_API_KEY` unset | Authentication is disabled — every request is accepted, with or without an `X-API-Key` header. No user routes available. |
-| **RBAC** | `CYBORGDB_ROOT_API_KEY` set | The root key has admin (mint/list/revoke users, create/train/delete indexes). Per-user `cdbk_…` keys are scoped to one index with `read` / `write` permissions. |
+| **RBAC** | `CYBORGDB_ROOT_API_KEY` set | The root key has admin (mint/list/revoke users, create/train/delete collections). Per-user `cdbk_…` keys are scoped to one collection with `read` / `write` permissions. |
 
 You enable RBAC by setting the root key at startup:
 
@@ -40,15 +40,15 @@ When RBAC is on, the service classifies every `X-API-Key` request header:
 
 | Kind | Header value | What it can do |
 |---|---|---|
-| `root` | `CYBORGDB_ROOT_API_KEY` | Full admin: create/train/delete indexes; mint/list/revoke users; all data operations. |
-| `user` | A `cdbk_…` token minted via `POST /v1/collections/{collection_name}/users` | Data operations on **one** index, gated by the `read` / `write` permission set requested at mint time. Cannot create/delete indexes or manage users. |
+| `root` | `CYBORGDB_ROOT_API_KEY` | Full admin: create/train/delete collections; mint/list/revoke users; all data operations. |
+| `user` | A `cdbk_…` token minted via `POST /v1/collections/{collection_name}/users` | Data operations on **one** collection, gated by the `read` / `write` permission set requested at mint time. Cannot create/delete collections or manage users. |
 | *(anything else)* | Any other value — including the `CYBORGDB_LICENSE_KEY` license key — or no header at all | Rejected with `401`. (`GET /health` is exempt — it never requires a key.) |
 
 If `CYBORGDB_ROOT_API_KEY` is unset, authentication is disabled entirely — RBAC is strictly opt-in.
 
 ## Provisioning users
 
-A user is **scoped to exactly one index**, with a non-empty subset of `{"read", "write"}` permissions. Mint a user with the root key:
+A user is **scoped to exactly one collection**, with a non-empty subset of `{"read", "write"}` permissions. Mint a user with the root key:
 
 <CodeGroup>
 ```bash cURL icon="rectangle-terminal"
@@ -58,7 +58,7 @@ curl -X POST "http://localhost:8000/v1/collections/documents/users" \
      -d '{
        "permissions": ["read", "write"]
      }'
-# SDK-supplied (non-KMS) index: also pass -H "X-Encryption-Key: $ENCRYPTION_KEY"
+# SDK-supplied (non-KMS) collection: also pass -H "X-Encryption-Key: $ENCRYPTION_KEY"
 # Response (returned ONCE — capture it):
 # { "user_id": "ab12…", "api_key": "cdbk_…" }
 ```
@@ -67,9 +67,9 @@ curl -X POST "http://localhost:8000/v1/collections/documents/users" \
 from cyborgdb import Client
 
 admin = Client(base_url='http://localhost:8000', api_key=ROOT_KEY)
-index = admin.load_index('documents')  # KMS-backed: no index_key
+collection = admin.load_collection('documents')  # KMS-backed: no encryption_key
 
-result = index.create_user(permissions=['read', 'write'])
+result = collection.create_user(permissions=['read', 'write'])
 user_id = result['user_id']
 api_key = result['api_key']
 # Hand `api_key` to the new user via a secure channel — it is never recoverable.
@@ -80,17 +80,17 @@ api_key = result['api_key']
 import { Client } from 'cyborgdb';
 
 const admin = new Client({ baseUrl: 'http://localhost:8000', apiKey: ROOT_KEY });
-const index = await admin.loadIndex({ indexName: 'documents' });
+const collection = await admin.loadCollection({ collectionName: 'documents' });
 
-const { userId, apiKey } = await index.createUser({ permissions: ['read', 'write'] });
+const { userId, apiKey } = await collection.createUser({ permissions: ['read', 'write'] });
 // capture apiKey once — never recoverable
 ```
 
 ```go Go SDK icon="golang"
 admin, _ := cyborgdb.NewClient("http://localhost:8000", rootKey)
-index, _ := admin.LoadIndex(context.Background(), "documents", nil)
+collection, _ := admin.LoadCollection(context.Background(), "documents", nil)
 
-user, _ := index.CreateUser(context.Background(), []string{"read", "write"})
+user, _ := collection.CreateUser(context.Background(), []string{"read", "write"})
 // Hand user.APIKey to the new user via a secure channel — it is never recoverable.
 // Avoid logging or printing it.
 _ = user.UserID
@@ -100,15 +100,15 @@ _ = user.APIKey
 
 <Warning>**The `api_key` is returned exactly once and is never stored by the service.** If you lose it, you must revoke the user and mint a new one. Hand it to the user securely (out-of-band, encrypted channel, secret store).</Warning>
 
-The user authenticates by passing `cdbk_…` as `api_key` to their `Client` — they need **no index key** of their own (the token carries the user's key material, and the service opens the index via that user's wrapped DEK).
+The user authenticates by passing `cdbk_…` as `api_key` to their `Client` — they need **no encryption key** of their own (the token carries the user's key material, and the service opens the collection via that user's wrapped DEK).
 
 ```python
 # End user
 from cyborgdb import Client
 
 client = Client(base_url='http://localhost:8000', api_key='cdbk_…')
-index = client.load_index('documents')  # no index_key argument
-index.query(query_vectors=[0.1]*384, top_k=5)
+collection = client.load_collection('documents')  # no encryption_key argument
+collection.query(query_vectors=[0.1]*384, top_k=5)
 ```
 
 ## Listing and revoking users
@@ -125,33 +125,33 @@ curl -X DELETE "http://localhost:8000/v1/collections/documents/users/ab12…" \
 ```
 
 ```python Python SDK icon="python"
-users = index.list_users()
+users = collection.list_users()
 for u in users:
     print(u['user_id'], u['permissions'])
 
-index.delete_user('ab12…')  # cryptographic revocation
+collection.delete_user('ab12…')  # cryptographic revocation
 ```
 
 ```typescript TypeScript SDK icon="code"
-const users = await index.listUsers();
-await index.deleteUser({ userId: 'ab12…' });
+const users = await collection.listUsers();
+await collection.deleteUser({ userId: 'ab12…' });
 ```
 
 ```go Go SDK icon="golang"
-users, _ := index.ListUsers(context.Background())
-_ = index.DeleteUser(context.Background(), "ab12…")
+users, _ := collection.ListUsers(context.Background())
+_ = collection.DeleteUser(context.Background(), "ab12…")
 ```
 </CodeGroup>
 
-Revocation is **cryptographic, not policy-based**: the service erases that user's wrapped DEK(s) for the index. On the next request, the service has nothing to unwrap for them — even a captured `cdbk_…` token becomes useless. There is no propagation lag.
+Revocation is **cryptographic, not policy-based**: the service erases that user's wrapped DEK(s) for the collection. On the next request, the service has nothing to unwrap for them — even a captured `cdbk_…` token becomes useless. There is no propagation lag.
 
-## SDK-supplied indexes
+## SDK-supplied collections
 
-Per-user keys work on **both** key-management paths — KMS-backed indexes (`kms_name=…`) and SDK-supplied indexes (`encryption_key=…`). The index KEK is needed only at **mint time**, to unwrap the root DEK and re-wrap it under the new user: for KMS-backed indexes the service resolves the KEK server-side, while for SDK-supplied indexes you pass it on the `create_user` call (the `X-Encryption-Key` header — like `GET`/`DELETE`, the `POST` takes the key in the header, not the body). From then on the user authenticates with their `cdbk_…` token alone — the service opens the index via the user's own wrapped DEK, so no index KEK is involved on their requests, on either path.
+Per-user keys work on **both** key-management paths — KMS-backed collections (`kms_name=…`) and SDK-supplied collections (`encryption_key=…`). The collection KEK is needed only at **mint time**, to unwrap the root DEK and re-wrap it under the new user: for KMS-backed collections the service resolves the KEK server-side, while for SDK-supplied collections you pass it on the `create_user` call (the `X-Encryption-Key` header — like `GET`/`DELETE`, the `POST` takes the key in the header, not the body). From then on the user authenticates with their `cdbk_…` token alone — the service opens the collection via the user's own wrapped DEK, so no collection KEK is involved on their requests, on either path.
 
-One difference remains on SDK-supplied indexes: **auto-training after a user's upsert is skipped**, because the training job runs out-of-band with the index KEK and the service holds none for a `provider: none` index. The skip is per-caller, not per-index: a root upsert that supplies `encryption_key` still triggers auto-training on the same index. So to keep an SDK-supplied index trained under user writes, either train it explicitly with the root key (supplying `encryption_key`), upsert as root when practical, or migrate to KMS-backed (see [Managing Encryption Keys → Migrating](./managing-keys#migrating-from-sdk-supplied-to-kms-backed)).
+One difference remains on SDK-supplied collections: **auto-training after a user's upsert is skipped**, because the training job runs out-of-band with the collection KEK and the service holds none for a `provider: none` collection. The skip is per-caller, not per-collection: a root upsert that supplies `encryption_key` still triggers auto-training on the same collection. So to keep an SDK-supplied collection trained under user writes, either train it explicitly with the root key (supplying `encryption_key`), upsert as root when practical, or migrate to KMS-backed (see [Managing Encryption Keys → Migrating](./managing-keys#migrating-from-sdk-supplied-to-kms-backed)).
 
-<Note>KMS-backed indexes stay the smoother fit for multi-tenancy: minting needs no key material in the request, and auto-training keeps working for user writes. But it is a recommendation, not a requirement.</Note>
+<Note>KMS-backed collections stay the smoother fit for multi-tenancy: minting needs no key material in the request, and auto-training keeps working for user writes. But it is a recommendation, not a requirement.</Note>
 
 ## End-to-end example
 
@@ -172,7 +172,7 @@ A typical operator workflow for onboarding a new tenant:
 
         Restart the service. Look for `KMS registry loaded` in the logs.
     </Step>
-    <Step title="Create the tenant's index (root)">
+    <Step title="Create the tenant's collection (root)">
         ```bash
         curl -X POST "http://localhost:8000/v1/collections/create" \
              -H "X-API-Key: $CYBORGDB_ROOT_API_KEY" \
@@ -194,8 +194,8 @@ A typical operator workflow for onboarding a new tenant:
         ```
         Hand the returned `cdbk_…` to the tenant out-of-band.
     </Step>
-    <Step title="Tenant uses the index">
-        The tenant configures their SDK client with `api_key = "cdbk_…"` and operates only on `acme-documents`. They cannot list, describe, or touch any other tenant's index.
+    <Step title="Tenant uses the collection">
+        The tenant configures their SDK client with `api_key = "cdbk_…"` and operates only on `acme-documents`. They cannot list, describe, or touch any other tenant's collection.
     </Step>
     <Step title="Revoke when access ends">
         ```bash
@@ -208,12 +208,12 @@ A typical operator workflow for onboarding a new tenant:
 
 ## Operational notes
 
-- **Read vs write semantics.** `read` covers `query`, `get`, `list_ids`, `describe`. `write` covers `upsert`, `delete`. Index lifecycle operations (`create`, `train`, `delete_index`) and user management are root-only — there's no "delegated admin" permission.
-- **KEK cache.** Plaintext index KEKs live in an in-process cache for `INDEX_KEK_CACHE_TTL_SECONDS` (default 60s). Revoking a user is immediate and cryptographic; revoking *KMS-level* access to the wrap key propagates within the cache TTL.
-- **Restarting the service.** User keys survive restart — the wrapped DEKs are persisted alongside the index envelope. The root key is read from env/YAML on every start.
+- **Read vs write semantics.** `read` covers `query`, `get`, `list_ids`, `describe`. `write` covers `upsert`, `delete`. Collection lifecycle operations (`create`, `train`, `delete_collection`) and user management are root-only — there's no "delegated admin" permission.
+- **KEK cache.** Plaintext collection KEKs live in an in-process cache for `INDEX_KEK_CACHE_TTL_SECONDS` (default 60s). Revoking a user is immediate and cryptographic; revoking *KMS-level* access to the wrap key propagates within the cache TTL.
+- **Restarting the service.** User keys survive restart — the wrapped DEKs are persisted alongside the collection envelope. The root key is read from env/YAML on every start.
 
 ## See also
 
-- [Per-Index KMS & BYOK](./kms-byok) — required for per-user keys.
+- [Per-Collection KMS & BYOK](./kms-byok) — required for per-user keys.
 - [Environment Variables](./env-vars) — `CYBORGDB_ROOT_API_KEY`, `INDEX_KEK_CACHE_TTL_SECONDS`.
 - REST API: [Create User](../../rest-api/users/create-user), [List Users](../../rest-api/users/list-users), [Delete User](../../rest-api/users/delete-user).

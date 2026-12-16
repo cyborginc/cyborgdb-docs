@@ -4,21 +4,21 @@ mode: "wide"
 noindex: true
 ---
 
-CyborgDB encrypts every index under a 256-bit AES key (the **index key**, also referred to as the KEK). Without that key it is impossible to read the index — you cannot query, list, upsert, or even safely delete its contents.
+CyborgDB encrypts every collection under a 256-bit AES key (the **encryption key**, also referred to as the KEK). Without that key it is impossible to read the collection — you cannot query, list, upsert, or even safely delete its contents.
 
-CyborgDB Service supports two completely different ways to provision and hold that key. Pick one per index:
+CyborgDB Service supports two completely different ways to provision and hold that key. Pick one per collection:
 
-| Mode | What you set on `create_index` | Who holds the plaintext key | Best for |
+| Mode | What you set on `create_collection` | Who holds the plaintext key | Best for |
 |---|---|---|---|
 | **SDK-supplied** | `encryption_key` (32 bytes) | Your SDK / application | Development, evaluation, single-tenant deployments where you already have a secure key store |
 | **KMS-backed** | `kms_name` (registry slot) | The service's KMS (AWS KMS or Secrets Manager) | Production, multi-tenant, BYOK |
 
-This page covers the **SDK-supplied** path. For production, prefer the KMS-backed path — see [Per-Index KMS & BYOK](./kms-byok) for the end-to-end setup.
+This page covers the **SDK-supplied** path. For production, prefer the KMS-backed path — see [Per-Collection KMS & BYOK](./kms-byok) for the end-to-end setup.
 
-<Note>**Renamed in this release.** The REST field is now `encryption_key`; `index_key` is its deprecated alias (still accepted, but not together with the new name). The current SDKs' parameter is still called `index_key` / `indexKey` / `IndexKey`.</Note>
+<Note>**Renamed in this release.** The parameter is now `encryption_key` / `encryptionKey` / `EncryptionKey` across the REST API and the SDKs; `index_key` (and `indexKey` / `IndexKey`) is its deprecated alias — still accepted with a deprecation warning, but not together with the new name.</Note>
 
 <Warning>
-**Do not commit, log, or check in encryption-key material**, and do not store it in plaintext on shared filesystems. Lost keys cannot be recovered — every index wrapped under a lost key becomes permanently unreadable.
+**Do not commit, log, or check in encryption-key material**, and do not store it in plaintext on shared filesystems. Lost keys cannot be recovered — every collection wrapped under a lost key becomes permanently unreadable.
 </Warning>
 
 ## Generating a key for development
@@ -37,7 +37,7 @@ from cyborgdb import Client
 client = Client(base_url='http://localhost:8000', api_key='your-api-key')
 
 # Generate a 32-byte key; `save=True` writes it to ~/.cyborgdb/index_key
-index_key = client.generate_key(save=False)
+encryption_key = client.generate_key(save=False)
 ```
 
 ```typescript TypeScript SDK icon="code"
@@ -46,14 +46,14 @@ import { Client } from 'cyborgdb';
 const client = new Client({ baseUrl: 'http://localhost:8000', apiKey: 'your-api-key' });
 
 // Returns a fresh 32-byte Uint8Array
-const indexKey: Uint8Array = client.generateKey();
+const encryptionKey: Uint8Array = client.generateKey();
 ```
 
 ```go Go SDK icon="golang"
 import "github.com/cyborginc/cyborgdb-go"
 
 // Returns ([]byte, error)
-indexKey, err := cyborgdb.GenerateKey()
+encryptionKey, err := cyborgdb.GenerateKey()
 if err != nil {
     log.Fatal(err)
 }
@@ -62,29 +62,29 @@ if err != nil {
 
 ## Using the key
 
-The same `encryption_key` you passed to `create_index` must be re-supplied on **every** subsequent request for that index — `load_index`, `upsert`, `query`, `get`, `delete`, `delete_index`. The service stores only a hash to verify the key on each request; it never persists the plaintext.
+The same `encryption_key` you passed to `create_collection` must be re-supplied on **every** subsequent request for that collection — `load_collection`, `upsert`, `query`, `get`, `delete`, `delete_collection`. The service stores only a hash to verify the key on each request; it never persists the plaintext.
 
 <CodeGroup>
 ```python Python SDK icon="python"
 # Create
-index = client.create_index('my_index', index_key=index_key, dimension=384)
+collection = client.create_collection('my_collection', encryption_key=encryption_key, dimension=384)
 
 # Subsequent calls — same key
-index = client.load_index('my_index', index_key=index_key)
-index.upsert([{'id': 'a', 'vector': [0.1] * 384}])
-results = index.query(query_vectors=[0.1] * 384, top_k=5)
+collection = client.load_collection('my_collection', encryption_key=encryption_key)
+collection.upsert([{'id': 'a', 'vector': [0.1] * 384}])
+results = collection.query(query_vectors=[0.1] * 384, top_k=5)
 ```
 
 ```typescript TypeScript SDK icon="code"
 // Create
-const index = await client.createIndex({
-    indexName: 'my_index',
-    indexKey,
+const collection = await client.createCollection({
+    collectionName: 'my_collection',
+    encryptionKey,
     dimension: 384,
 });
 
 // Subsequent calls — same key
-const loaded = await client.loadIndex({ indexName: 'my_index', indexKey });
+const loaded = await client.loadCollection({ collectionName: 'my_collection', encryptionKey });
 await loaded.upsert({ items: [{ id: 'a', vector: new Array(384).fill(0.1) }] });
 const results = await loaded.query({ queryVectors: new Array(384).fill(0.1), topK: 5 });
 ```
@@ -93,14 +93,14 @@ const results = await loaded.query({ queryVectors: new Array(384).fill(0.1), top
 dim := int32(384)
 
 // Create
-index, _ := client.CreateIndex(context.Background(), &cyborgdb.CreateIndexParams{
-    IndexName: "my_index",
-    IndexKey:  indexKey,
-    Dimension: &dim,
+collection, _ := client.CreateCollection(context.Background(), &cyborgdb.CreateCollectionParams{
+    CollectionName: "my_collection",
+    EncryptionKey:  encryptionKey,
+    Dimension:      &dim,
 })
 
 // Subsequent calls — same key
-loaded, _ := client.LoadIndex(context.Background(), "my_index", indexKey)
+loaded, _ := client.LoadCollection(context.Background(), "my_collection", encryptionKey)
 _ = loaded.Upsert(context.Background(), cyborgdb.VectorItems{
     {Id: "a", Vector: []float32{ /* 384 values */ }},
 })
@@ -114,7 +114,7 @@ curl -X POST "http://localhost:8000/v1/collections/create" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d "{
-       \"collection_name\": \"my_index\",
+       \"collection_name\": \"my_collection\",
        \"encryption_key\": \"$ENCRYPTION_KEY\",
        \"dimension\": 384
      }"
@@ -124,7 +124,7 @@ curl -X POST "http://localhost:8000/v1/collections/describe" \
      -H "X-API-Key: cyborg_your_api_key_here" \
      -H "Content-Type: application/json" \
      -d "{
-       \"collection_name\": \"my_index\",
+       \"collection_name\": \"my_collection\",
        \"encryption_key\": \"$ENCRYPTION_KEY\"
      }"
 ```
@@ -132,24 +132,24 @@ curl -X POST "http://localhost:8000/v1/collections/describe" \
 
 ## Persisting the key
 
-The service never persists the plaintext key, so your application owns key storage. For development, the Python SDK's `generate_key(save=True)` will cache the generated key in `~/.cyborgdb/index_key` — useful for evaluation, **not for production**.
+The service never persists the plaintext key, so your application owns key storage. For development, the Python SDK's `generate_key(save=True)` will cache the generated key in `~/.cyborgdb/index_key` — useful for evaluation, **not for production**. (The cache file keeps its pre-v0.19 name so previously saved keys still load.)
 
 For production:
 - Store the key in your platform's secret store (Vault, AWS Secrets Manager, GCP Secret Manager, Azure Key Vault, k8s Secret) and fetch it at runtime.
-- Or **switch to the KMS-backed path** so the SDK never holds a long-term key: see [Per-Index KMS & BYOK](./kms-byok).
+- Or **switch to the KMS-backed path** so the SDK never holds a long-term key: see [Per-Collection KMS & BYOK](./kms-byok).
 
 ## Migrating from SDK-supplied to KMS-backed
 
-You cannot rotate an index *in place* from `provider: none` to a real KMS provider — the wrapping model changes. The migration path is:
+You cannot rotate a collection *in place* from `provider: none` to a real KMS provider — the wrapping model changes. The migration path is:
 
-1. Create a new index with `kms_name` set instead of `encryption_key`.
-2. Replay your data (`upsert`) into the new index.
-3. Delete the old index.
+1. Create a new collection with `kms_name` set instead of `encryption_key`.
+2. Replay your data (`upsert`) into the new collection.
+3. Delete the old collection.
 
 This is intentional: the persisted envelope for `provider: none` records no wrap key, so there is nothing for the KMS path to unwrap. Bulk re-encryption against a fresh DEK happens on the upsert.
 
 ## See also
 
-- [Per-Index KMS & BYOK](./kms-byok) — production setup with AWS KMS or Secrets Manager (preferred for production).
+- [Per-Collection KMS & BYOK](./kms-byok) — production setup with AWS KMS or Secrets Manager (preferred for production).
 - [Environment Variables](./env-vars) — `CYBORGDB_LICENSE_KEY` and other service-level configuration.
-- [Create an Encrypted Index](../encrypted-indexes/create-index) — full `create_index` reference, including `kms_name`.
+- [Create an Encrypted Collection](../encrypted-indexes/create-index) — full `create_collection` reference, including `kms_name`.

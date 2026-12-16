@@ -1,46 +1,46 @@
 ---
-title: "Train an Encrypted Index"
-sidebarTitle: "Train Index"
+title: "Train an Encrypted Collection"
+sidebarTitle: "Train Collection"
 mode: "wide"
 noindex: true
 ---
 
-CyborgDB Service stores every encrypted index as an inverted-file (IVF) index whose clusters are produced by a training step. Training fits the clustering model to the actual vectors in your index so queries can probe a small number of clusters instead of scanning everything.
+CyborgDB Service backs every encrypted collection with an inverted-file (IVF) index whose clusters are produced by a training step. Training fits the clustering model to the actual vectors in your collection so queries can probe a small number of clusters instead of scanning everything.
 
-In CyborgDB Service, training is handled automatically: by default, an index is trained once it holds more than 65,536 vectors, and retrained as it grows (see [How automatic training works](#how-automatic-training-works)). You can also trigger training explicitly once enough vectors have been added, for example to specify training parameters.
+In CyborgDB Service, training is handled automatically: by default, a collection's index is trained once the collection holds more than 65,536 vectors, and retrained as it grows (see [How automatic training works](#how-automatic-training-works)). You can also trigger training explicitly once enough vectors have been added, for example to specify training parameters.
 
 <CodeGroup>
 ```python Python SDK icon="python"
-# Train the encrypted index
-index.train()
+# Train the encrypted collection's index
+collection.train()
 
 # Or train with a specific number of clusters
-index.train(n_lists=128)
+collection.train(n_lists=128)
 ```
 
 ```javascript JavaScript SDK icon="js"
-// Train the encrypted index
-await index.train();
+// Train the encrypted collection's index
+await collection.train();
 
 // Or train with a specific number of clusters
-await index.train({ nLists: 128 });
+await collection.train({ nLists: 128 });
 ```
 
 ```typescript TypeScript SDK icon="code"
-// Train the encrypted index
-await index.train();
+// Train the encrypted collection's index
+await collection.train();
 
 // Or train with a specific number of clusters
-await index.train({ nLists: 128 });
+await collection.train({ nLists: 128 });
 ```
 
 ```go Go SDK icon="golang"
-// Train the encrypted index
-err := index.Train(context.Background(), cyborgdb.TrainParams{})
+// Train the encrypted collection's index
+err := collection.Train(context.Background(), cyborgdb.TrainParams{})
 
 // Or train with a specific number of clusters
 nLists := int32(128)
-err = index.Train(context.Background(), cyborgdb.TrainParams{
+err = collection.Train(context.Background(), cyborgdb.TrainParams{
     NLists: &nLists,
 })
 ```
@@ -50,7 +50,7 @@ curl -X POST "http://localhost:8000/v1/collections/train" \
      -H "X-API-Key: your-api-key" \
      -H "Content-Type: application/json" \
      -d '{
-       "collection_name": "my_index",
+       "collection_name": "my_collection",
        "encryption_key": "your_64_character_hex_key_here"
      }'
 ```
@@ -58,7 +58,7 @@ curl -X POST "http://localhost:8000/v1/collections/train" \
 
 <Note>`POST /v1/indexes/train` and the `index_name` / `index_key` body fields are the deprecated v0.18 names; they still work, but don't mix an old name with its new one in the same request.</Note>
 
-<Note>Training requires at least 10,000 vectors **and** at least `2 * n_lists` vectors in the index (ingested via `upsert`). If the index has fewer, `train` does not return an error: the service logs a warning and the index stays untrained. Use `is_trained()` to check whether training took effect.</Note>
+<Note>Training requires at least 10,000 vectors **and** at least `2 * n_lists` vectors in the collection (ingested via `upsert`). If the collection has fewer, `train` does not return an error: the service logs a warning and the index stays untrained. Use `is_trained()` to check whether training took effect.</Note>
 
 ## Training Parameters
 
@@ -66,33 +66,33 @@ Parameters are available to customize the training process:
 
 | Parameter | Type | Default | Description |
 |---------------|--------|---------|-------------------------------------------------------|
-| `n_lists` | `int` | `None` (auto) | _(Optional)_ Number of inverted index lists to create in the index. When `None` or omitted, auto-determines based on the number of vectors in the index. |
+| `n_lists` | `int` | `None` (auto) | _(Optional)_ Number of inverted index lists to create in the index. When `None` or omitted, auto-determines based on the number of vectors in the collection. |
 | `batch_size` | `int` | `None` | _(Optional)_ Number of vectors to process per training batch. When `None`, the server uses 2048. |
 | `max_iters` | `int` | `None` | _(Optional)_ Maximum number of training iterations. When `None`, the server uses 100. |
 | `tolerance` | `float`| `None` | _(Optional)_ Convergence tolerance for training completion. When `None`, the server uses 1e-6. |
 | `max_memory` | `int` | `None` (0) | _(Optional)_ Maximum memory usage in MB. When `None` or 0, no memory limit is applied. |
 
-`n_lists` is the number of clusters into which each vector in the index can be categorized. Typically, the higher the value, the higher the recall (but also the slower the indexing process). As a good rule of thumb, `n_lists` should be:
+`n_lists` is the number of clusters into which each vector in the collection can be categorized. Typically, the higher the value, the higher the recall (but also the slower the indexing process). As a good rule of thumb, `n_lists` should be:
 
 - A base-2 number (e.g., `2,048`, `4,096`). Not a requirement, but yields performance optimizations.
 - Each cluster should have between `100` - `10,000` vectors; so `n_lists` should be roughly between `1/100` - `1/10,000` of the total number of items which will be indexed.
 
-If not specified, CyborgDB will auto-determine the best `n_lists` value based on the number of vectors in the index.
+If not specified, CyborgDB will auto-determine the best `n_lists` value based on the number of vectors in the collection.
 
 ## How automatic training works
 
-After each upsert, the service checks whether the index should be trained or retrained:
+After each upsert, the service checks whether the collection's index should be trained or retrained:
 
-- **First training.** An untrained index is trained automatically once it holds more than `AUTO_TRAIN_MIN_VECTORS` vectors (default `65536`).
-- **Retraining.** A trained index is retrained automatically when the optimal `n_lists` for its current vector count grows past the index's current `n_lists`. The optimal `n_lists` is the square root of the vector count, rounded to a power of two and capped at `65,536`. In practice, an index is retrained roughly each time its vector count grows about 4x.
+- **First training.** An untrained collection is trained automatically once it holds more than `AUTO_TRAIN_MIN_VECTORS` vectors (default `65536`).
+- **Retraining.** A trained collection is retrained automatically when the optimal `n_lists` for its current vector count grows past the index's current `n_lists`. The optimal `n_lists` is the square root of the vector count, rounded to a power of two and capped at `65,536`. In practice, a collection is retrained roughly each time its vector count grows about 4x.
 
 Automatic training uses the optimal `n_lists` for the vector count at the time it runs. Training runs in the background, so the upsert that triggers it returns immediately.
 
-For an index that was first trained automatically, the progression looks like this:
+For a collection that was first trained automatically, the progression looks like this:
 
-| Vectors in index | Optimal `n_lists` | Automatic action |
+| Vectors in collection | Optimal `n_lists` | Automatic action |
 |------------------|-------------------|------------------|
-| 65,536 or fewer | — | None (index stays untrained) |
+| 65,536 or fewer | — | None (collection stays untrained) |
 | 65,537 | 256 | First training |
 | 131,072 | 512 | Retrain |
 | 524,288 | 1,024 | Retrain |
@@ -100,23 +100,23 @@ For an index that was first trained automatically, the progression looks like th
 | 8,388,608 | 4,096 | Retrain |
 | 33,554,432 | 8,192 | Retrain |
 
-If you train with an explicit `n_lists`, the index is retrained automatically only once the optimal `n_lists` exceeds the value you chose.
+If you train with an explicit `n_lists`, the collection is retrained automatically only once the optimal `n_lists` exceeds the value you chose.
 
-To change the first-training threshold, set `AUTO_TRAIN_MIN_VECTORS`. To turn off automatic training and retraining entirely, set `AUTO_TRAIN_DISABLED=true`; you then train indexes yourself with `train()`. See the [Environment Variables](./env-vars#optional-environment-variables) guide.
+To change the first-training threshold, set `AUTO_TRAIN_MIN_VECTORS`. To turn off automatic training and retraining entirely, set `AUTO_TRAIN_DISABLED=true`; you then train collections yourself with `train()`. See the [Environment Variables](./env-vars#optional-environment-variables) guide.
 
 ## The train-nudge log line
 
-An untrained index serves queries, but every query scans every vector. The service watches for that: the first time it sees a query on an untrained index that holds at least `10,000` vectors (the minimum `train()` accepts), it logs one `INFO` line naming the index, the training endpoint, and the auto-train configuration, then stays quiet for that index:
+An untrained collection serves queries, but every query scans every vector. The service watches for that: the first time it sees a query on an untrained collection that holds at least `10,000` vectors (the minimum `train()` accepts), it logs one `INFO` line naming the collection, the training endpoint, and the auto-train configuration, then stays quiet for that collection:
 
 ```
 level=INFO msg="index is untrained, so queries scan every vector; train it for much faster queries (POST /v1/collections/train)" index=my_index auto_train_min_vectors=65536
 ```
 
-With `AUTO_TRAIN_DISABLED=true`, the line ends `auto_train=disabled` instead. The service logs it once per index for its lifetime; deleting and recreating the index lets it log again. Nothing is logged while the index is already training or rebuilding — automatic training normally clears the nudge before you see it.
+With `AUTO_TRAIN_DISABLED=true`, the line ends `auto_train=disabled` instead. The service logs it once per collection for its lifetime; deleting and recreating the collection lets it log again. Nothing is logged while the collection is already training or rebuilding — automatic training normally clears the nudge before you see it.
 
 ## API Reference
 
-For more information on training an encrypted index, refer to the API reference:
+For more information on training an encrypted collection, refer to the API reference:
 
 <CardGroup cols={2}>
     <Card title="REST API Reference" href="../../rest-api/encrypted-index/train" icon="rectangle-terminal">

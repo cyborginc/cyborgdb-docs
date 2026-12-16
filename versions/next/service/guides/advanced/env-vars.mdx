@@ -158,8 +158,8 @@ export CYBORGDB_S3_SECRET_KEY=minioadmin
         <Note>HTTPS is enabled automatically when both `SSL_CERT_PATH` and `SSL_KEY_PATH` are set and both files exist. Otherwise the service starts on HTTP.</Note>
     </Accordion>
     <Accordion title="Per-keystore RAM cache">
-        What the engine caches in RAM alongside an open index, applied
-        to every newly created index. `cyborgdb-core` caches nothing by
+        What the engine caches in RAM alongside an open collection, applied
+        to every newly created collection. `cyborgdb-core` caches nothing by
         default; opt in here per keystore. On the S3 backend, the stores
         left out of the RAM cache are mirrored on local disk under
         `CYBORGDB_S3_LOCAL_DIR`.
