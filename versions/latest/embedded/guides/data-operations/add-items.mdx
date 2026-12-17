@@ -25,7 +25,7 @@ index.upsert(items, index_key=index_key)
 
 ## Adding Items with Contents
 
-It's also possible to store item contents alongside vectors. To do this, include `contents` to the `upsert()` call.
+It's also possible to store item contents alongside vectors. To do this, include `contents` in the `upsert()` call.
 
 The contents field accepts both strings and bytes. All contents are encoded to bytes and encrypted before storage using the index key, and will be returned as bytes when retrieved with `get()`.
 
