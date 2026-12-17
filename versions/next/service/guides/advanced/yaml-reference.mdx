@@ -74,14 +74,26 @@ service:
   cyborgdb_s3_access_key: ${MINIO_ACCESS_KEY}      # string. Required with cyborgdb_s3_endpoint.
   cyborgdb_s3_secret_key: ${MINIO_SECRET_KEY}      # string. Required with cyborgdb_s3_endpoint.
   cyborgdb_s3_session_token: ${MINIO_SESSION_TOKEN} # string. Optional.
+  cyborgdb_s3_local_dir: /var/lib/cyborgdb/s3-mirror # string. s3 only. Default: ~/.cyborgdb/s3
+                                                   # (or /app/cyborgdb_data/s3-mirror in Docker).
+                                                   # Where S3 keeps a local mirror of each store
+                                                   # NOT held in RAM by CACHE_POLICY_*.
 
   # ---- Per-keystore RAM cache (applied to every newly created index) ----
+  # On S3, stores left unset are mirrored on disk under cyborgdb_s3_local_dir;
+  # the vector index is always held in RAM.
   cache_policy_vectors:  false                     # bool. Default: false.
   cache_policy_metadata: false                     # bool. Default: false.
   cache_policy_ids:      false                     # bool. Default: false.
 
   # ---- Performance ----
-  cpu_threads: 0                                   # int. 0 = auto-detect. Default: 0.
+  cpu_threads: 0                                   # int. Engine threads; 0 = all cores. Default: 0.
+  training_cpu_threads: 2                          # int. Threads one train uses; 0 = all cores.
+                                                   # Default: 2. Raising shortens training and
+                                                   # takes cores from concurrent requests.
+  indexer_cpu_threads: 0                           # int. Shared CPU budget for background indexers;
+                                                   # 0 = all cores. Default: cores / 2 (at least 1).
+                                                   # A ceiling across the process, not a reservation.
   gpu_operations: none                             # none | upsert | train | all | comma-list.
                                                    # Default: none. (Query GPU not yet supported.)
   auto_train_min_vectors: 65536                    # int. Default: 65536. An untrained index is
@@ -97,6 +109,22 @@ service:
                                                    # in the service-side cache. Shorter = faster
                                                    # KMS revocation propagation; longer = fewer
                                                    # KMS calls.
+
+  # ---- Service-wide KMS limits (shared across every kms.registry slot) ----
+  kms_timeout_seconds: 10                          # int. Default: 10. Longest a KMS call may take,
+                                                   # retries included; past this the request fails
+                                                   # with 503 + Retry-After. Minimum 1.
+  kms_max_attempts: 2                              # int. Default: 2. Attempts per KMS call, the
+                                                   # first included. Overrides AWS_MAX_ATTEMPTS and
+                                                   # AWS_RETRY_MODE for KMS. Minimum 1.
+  kms_max_concurrent_calls: 16                     # int. Default: 16. KMS calls in flight at once
+                                                   # across every slot; one slot may hold at most
+                                                   # half. Past either limit: 503 Retry-After: 1,
+                                                   # not queued. Minimum 1.
+  kms_unavailable_cooldown_seconds: 5              # int. Default: 5. After a slot's provider stops
+                                                   # answering, how long its calls fail at once
+                                                   # with 503 before one probe is let through.
+                                                   # Minimum 1.
 
 # ---- Per-index KMS registry (optional; required only if any index uses kms_name) ----
 kms:

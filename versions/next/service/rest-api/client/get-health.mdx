@@ -22,7 +22,8 @@ Not required
 {
   "status": "healthy",
   "api_version": "v1",
-  "version": "0.17.0"
+  "version": "0.19.0",
+  "kms": "ok"
 }
 ```
 
@@ -30,9 +31,14 @@ Not required
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | `string` | Health status of the service (always `"healthy"` if responding) |
-| `api_version` | `string` | Current API version |
-| `version` | `string` | Application version number |
+| `status` | `string` | Health status of the service (always `"healthy"` if responding). |
+| `api_version` | `string` | Current API version. |
+| `version` | `string` | Application version number. |
+| `kms` | `string` | KMS state: `ok`, `degraded` while any registry slot's provider has stopped answering, or `disabled` when no slot is configured. |
+| `kms_degraded_slots` | `string` | Count of slots currently failing fast. Present only while `kms` is `degraded`. A count, never slot names. |
+| `kms_last_failure` | `string` | When a call last found a KMS provider not answering (RFC 3339, UTC). Kept after recovery, so monitoring can tell a stale `degraded` mark on an idle deployment from a live outage. |
+
+<Note>The HTTP status stays `200` whatever KMS is doing — a container healthcheck or load balancer acting on a non-200 would restart or drain replicas over something a restart cannot fix. See [Operating KMS-backed indexes](../../guides/advanced/kms-byok#operating-kms-backed-indexes) for the outage model this field surfaces.</Note>
 
 ## Example Usage
 

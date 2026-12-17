@@ -18,6 +18,12 @@ X-API-Key: cyborg_your_api_key_here
 
 Any valid credential is accepted — the root key or a per-user `cdbk_` token. When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is required.
 
+## Headers
+
+| Header | Type | Description |
+|---|---|---|
+| `Idempotency-Key` | `string` | _(Optional)_ Dedupes retries of a dropped upsert. Same semantics as [`POST /v1/vectors/upsert`](./upsert#idempotency): per caller, per endpoint, successful responses replayed for 10 minutes. |
+
 ## Request Body
 
 ```json

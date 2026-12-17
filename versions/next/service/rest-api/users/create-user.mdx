@@ -26,25 +26,27 @@ The core license key (`CYBORGDB_API_KEY`) is **not** a service credential; sendi
 |---|---|---|
 | `index_name` | `string` | Name of the index the user will be scoped to. |
 
+## Headers
+
+| Header | Type | Description |
+|---|---|---|
+| `X-Index-Key` | `string` | 32-byte index KEK as a hex string. Required for SDK-supplied indexes (`provider: none`). Omit for KMS-backed indexes — the service resolves the key from the index's stored key envelope. |
+
+<Note>The index key travels in the `X-Index-Key` header on every user-management call (`POST`, `GET`, `DELETE`), matching the sibling [`GET`](./list-users) and [`DELETE`](./delete-user) endpoints. Sending `index_key` in the `POST` body is rejected with a `400` pointing to the header.</Note>
+
+<Note>The index KEK is needed only at mint time. The minted user then authenticates with their `cdbk_` token alone — the service opens the index via the user's own wrapped DEK, on KMS-backed and SDK-supplied indexes alike. One caveat for SDK-supplied indexes: auto-training after a user's upsert is skipped (the service holds no index KEK to train with) — see [SDK-supplied indexes](../../guides/advanced/multi-tenancy#sdk-supplied-indexes).</Note>
+
 ## Request Body
 
 ```json
 {
-  "permissions": ["read", "write"],
-  "index_key": "64_character_hex_string_representing_32_bytes"
+  "permissions": ["read", "write"]
 }
 ```
-
-<Note>For `POST`, the index key rides in the JSON body as `index_key` (alongside `permissions`). The sibling `GET /v1/indexes/{index_name}/users` and `DELETE /v1/indexes/{index_name}/users/{user_id}` endpoints have no request body, so they take the same key via the `X-Index-Key` header instead.</Note>
 
 <Expandable title="parameters">
   <ParamField body="permissions" type="array[string]" required="true">
     Non-empty subset of `["read", "write"]`. The grant is enforced cryptographically by the service — the wrapped data-encryption keys that exist for a user *are* their permission set.
-  </ParamField>
-  <ParamField body="index_key" type="string">
-    32-byte index KEK as a hex string. Required for SDK-supplied indexes (`provider: none`) so the service can unwrap the root DEK and re-wrap it under the new user. Omit for KMS-backed indexes — the service resolves the key from the index's stored key envelope.
-
-    Note: the index KEK is needed only at mint time. The minted user then authenticates with their `cdbk_` token alone — the service opens the index via the user's own wrapped DEK, on KMS-backed and SDK-supplied indexes alike. One caveat for SDK-supplied indexes: auto-training after a user's upsert is skipped (the service holds no index KEK to train with) — see [SDK-supplied indexes](../../guides/advanced/multi-tenancy#sdk-supplied-indexes).
   </ParamField>
 </Expandable>
 
@@ -74,7 +76,7 @@ The returned `api_key` is shown only in this response and is never persisted by 
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        `permissions` is missing, empty, or contains values outside `{"read", "write"}`.
+        `permissions` is missing, empty, or contains values outside `{"read", "write"}`. Also returned when `index_key` is sent in the request body — supply it via the `X-Index-Key` header instead.
     </Accordion>
     <Accordion title="401 Unauthorized">
         Authentication failed (invalid root API key).
@@ -111,13 +113,13 @@ curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
      }'
 ```
 
-**SDK-supplied index (KEK in body):**
+**SDK-supplied index (KEK in `X-Index-Key` header):**
 ```bash
 curl -X POST "http://localhost:8000/v1/indexes/documents/users" \
      -H "X-API-Key: cyborg_your_root_api_key_here" \
+     -H "X-Index-Key: your_64_character_hex_key_here" \
      -H "Content-Type: application/json" \
      -d '{
-       "permissions": ["read", "write"],
-       "index_key": "your_64_character_hex_key_here"
+       "permissions": ["read", "write"]
      }'
 ```

@@ -381,6 +381,44 @@ follows:
   Requests for those indexes fail with HTTP 401 until the slot is
   restored.
 
+## Operating KMS-backed indexes
+
+### During a KMS outage
+
+When a slot's key service (Secrets Manager or KMS) stops answering, times out, or fails on its own side:
+
+- **Callers get `503`, not `401`.** The body carries `"kind": "unavailable"` and the response includes a `Retry-After` header — retry after that interval, the key is fine. A `401` still means a problem with the key itself (missing `index_key` for an SDK-keyed index, a slot removed from the config, access denied, or a disabled / deleted / revoked key).
+- **It costs a request seconds, not minutes.** The first request to find the provider down fails within `KMS_TIMEOUT_SECONDS` (default `10`). The slot then fails its calls at once for `KMS_UNAVAILABLE_COOLDOWN_SECONDS` (default `5`), after which one call is let through to check whether it is back. Success ends the outage; failure starts another cooldown.
+- **Other slots keep working.** Each slot's cooldown is tracked on its own, so one customer's KMS outage does not put another customer's slot into cooldown, and indexes that do not use KMS never wait on it. All slots share one limit of `KMS_MAX_CONCURRENT_CALLS` (default `16`) KMS calls in flight, and one slot may hold at most half of it (8 by default). A call past either limit fails at once with `503` and `Retry-After: 1` rather than queueing.
+- **Recently used indexes keep working for a while.** A key unwrapped in the last `INDEX_KEK_CACHE_TTL_SECONDS` (default `60`) is served from memory without calling KMS.
+
+[`GET /v1/health`](../../rest-api/client/get-health) stays `200`, so a container healthcheck or load balancer does not restart or drain replicas over something a restart cannot fix. The body says what KMS is doing:
+
+| Field | Value |
+|---|---|
+| `kms` | `ok`, `degraded` while any slot's provider has stopped answering, or `disabled` with no slot configured |
+| `kms_degraded_slots` | how many slots are failing fast; present only while `degraded`. A count, never slot names |
+| `kms_last_failure` | when a call last found a provider not answering (RFC 3339, UTC); kept after recovery |
+
+Health is learnt from real requests; the service never probes KMS on its own. An idle deployment can therefore stay `degraded` until the next KMS request succeeds — compare `kms_last_failure` with the current time to tell a stale mark from a live outage.
+
+The service log has a `WARN` line for each change: `KMS provider stopped answering; failing its calls fast` and `KMS provider answering again`, both with `kms_name`. Every failed request also logs `KMS provider unavailable` with the slot, whether it was throttled, and the provider's own error.
+
+**What to alert on:** `kms` staying `degraded` for several minutes; a rise in `503` responses with `"kind": "unavailable"`; and `KMS provider unavailable` lines with `throttled=true`, which signal quota pressure (below).
+
+### KMS request quotas
+
+AWS limits how many key-service requests an account makes per second, and answers past it with `ThrottlingException`.
+
+- **Which account is charged.** The quota belongs to the account that *makes* the request, not the one that owns the key. With `role_arn` the service assumes a role in the customer's account, so its calls count against the customer's quota, shared with their other workloads. Without `role_arn` the service's own credentials make the call, so every such slot shares the operator's account quota.
+- **The quotas.** KMS `Encrypt` and `Decrypt` share one per-account, per-region quota for symmetric keys: 10,000 requests per second in most regions, 20,000 in some, and 100,000 in us-east-1, us-west-2 and eu-west-1. Secrets Manager `GetSecretValue` is 10,000 per second per region and cannot be raised.
+- **What callers see.** A `503` with `Retry-After: 1`. A throttle does not start the cooldown or mark health `degraded`: the provider is answering, and calls under the rate keep succeeding.
+- **What to do.** The key cache (`INDEX_KEK_CACHE_TTL_SECONDS`) keeps the service's own rate low: concurrent requests for one index make one KMS call. If throttling persists, look at the account's other KMS use, and request an increase through Service Quotas; KMS cryptographic-operation quotas are adjustable.
+
+### Tuning the limits
+
+The four `KMS_*` settings are environment variables — see the [Per-index KMS](./env-vars#optional-environment-variables) group in the env-vars reference. Defaults are tuned for typical AWS KMS / Secrets Manager latency; raise `KMS_MAX_CONCURRENT_CALLS` only if you've measured head-of-line blocking from the per-slot half-cap, and raise `KMS_TIMEOUT_SECONDS` only if provider latency genuinely warrants it (a longer timeout makes an outage cost more per failed request).
+
 ## Troubleshooting
 
 <AccordionGroup>
