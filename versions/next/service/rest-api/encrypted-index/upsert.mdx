@@ -149,7 +149,7 @@ In rare cases where the training check encounters an error but the upsert operat
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Invalid values (e.g. vector dimension mismatch with the index)
+        Invalid values (e.g. vector dimension mismatch with the index). A vector carrying a `NaN` or infinite component is rejected as `InvalidArgumentError`; on a `float16` index a finite component whose magnitude exceeds `65504` is also rejected (it would otherwise round to infinity). One bad component rejects the whole batch — nothing from it is written.
     </Accordion>
     <Accordion title="401 Unauthorized">
         Authentication failed (invalid API key) **or** wrong `index_key` on SDK-supplied indexes — see [error model](../introduction#error-model-api-keys-index-keys-and-kms)
@@ -164,7 +164,11 @@ In rare cases where the training check encounters an error but the upsert operat
         Internal server error
     </Accordion>
     <Accordion title="503 Service Unavailable">
-        Embedding model unavailable (auto-embedding upserts on indexes with an `embedding_model`)
+        Returned, with a `Retry-After` header, in three cases:
+
+        - Embedding model unavailable (auto-embedding upserts on indexes with an `embedding_model`).
+        - The service's memory-guard is over its high-water threshold (`WRITE_MEMORY_HIGH_PERCENT`, default `85`) — upserts are refused until usage drops below `WRITE_MEMORY_LOW_PERCENT` (default `80`). Queries, deletes and health are never refused. See [memory-guard env vars](../../guides/advanced/env-vars#write-memory-guard).
+        - The core engine's unindexed-write backlog is full (indexer hasn't caught up with acknowledged writes). The retry is usually within seconds.
     </Accordion>
 </AccordionGroup>
 
