@@ -1,0 +1,62 @@
+---
+title: "v0.19 Breaking Changes"
+sidebarTitle: "v0.19 Breaking Changes"
+mode: "wide"
+noindex: true
+---
+
+v0.19 reshapes the REST contract and renames several environment variables and SDK symbols. This page is the single list of what changes and what still keeps working as a deprecated alias. The old names remain accepted everywhere noted below; migrating to the new names in your own code is a one-time cleanup, not a release-blocker.
+
+## Terminology: index → collection
+
+The thing a user creates, fills, queries and deletes is now a **collection**. The term _index_ is kept internally for the ANN data structure inside a collection (`index_type`, `trainCollection` builds the collection's index).
+
+- REST paths move from `/v1/indexes/*` to `/v1/collections/*`. The old paths stay as deprecated aliases.
+- Schema fields, response objects, operation IDs and the OpenAPI tag follow suit: `CreateCollectionRequest`, `CollectionInfo`, `CollectionListResponse`, etc.
+- Error text is reworded: _"Failed to describe collection"_ in service responses, neutral phrasings (_"Name cannot be an empty string"_) from cyborgdb-core. Code that matches on error strings needs updating.
+- SDKs: Python's `EncryptedIndex` becomes `Collection` with `AsyncCollection`; JavaScript exports `CreateCollectionRequest`; Go gets `collection` method names and `Deprecated:` aliases for the old ones. See each SDK's generated client for the full list.
+
+## Field renames
+
+| Old | New | Where |
+|-----|-----|-------|
+| `index_key` (body) | `encryption_key` | Every request body that carries one. |
+| `X-Index-Key` (header) | `X-Encryption-Key` | Every endpoint that accepts it. |
+| `contents` (item field) | `document` | `VectorItem`, `GetResultItem`, `BinaryVectorBatch`. |
+| `query_contents` (query body) | `query_document` | `QueryRequest`. |
+| `include=contents` | `include=document` | `get` / `query` include lists. |
+
+The old field, header and include names still work, with deprecation warnings. **Narrow behaviour change on `get`:** the default `include` list now names `document` only. A `get` that omits `include` and expects `contents` in the response gets no text back — add `include: ["document"]` (or `["contents"]`, the alias) explicitly, or read `document`.
+
+## Metric enum
+
+`metric` is now a strict enum: `euclidean`, `cosine`, `squared_euclidean`. The same string values the service already accepted; no wire change.
+
+## Response-field removals
+
+Two fields are gone, with no replacement:
+
+- `ListIDsResponse.count` and `QueryMetadataResponse.count` — use `len(ids)` / `ids.length`.
+- `TrainingStatusResponse.retrain_threshold` (and the already-unused `worker_pid` and `global_training`). Code that read `status["retrain_threshold"]` now raises `KeyError` on Python, is `undefined` on JS, and stops compiling on Go.
+
+## Environment variables
+
+| Old | New | Notes |
+|-----|-----|-------|
+| `CYBORGDB_API_KEY` | `CYBORGDB_LICENSE_KEY` | The core license key. Renamed so `CYBORGDB_API_KEY` is free for SDK-side request authentication. YAML key: `cyborgdb_license_key`. |
+| `CYBORGDB_SERVICE_ROOT_KEY` | `CYBORGDB_ROOT_API_KEY` | The service's admin request-auth key. YAML key: `cyborgdb_root_api_key`. |
+| `CYBORGDB_S3_LOCAL_DIR` | — (removed) | The S3 mirror now lives at `<CYBORGDB_DISK_PATH>/s3`. See [Environment Variables](../service/guides/advanced/env-vars#storage-backend). |
+
+The two renames keep the old names working as deprecated aliases; setting both is rejected at startup.
+
+## New behaviours to be aware of
+
+These are not renames, but they change what calls succeed or fail against a v0.19 service and engine:
+
+- **Non-finite vectors are rejected.** Upsert and query reject any vector carrying a `NaN` or infinite component with `InvalidArgumentError`. On a `float16` index, a finite value whose magnitude exceeds `65504` is also rejected (it would otherwise round to infinity). One bad component rejects the whole batch. Previously these were accepted and could corrupt training. Training on existing indexes skips non-finite rows, so a retrain repairs an index that already holds one.
+- **Upserts can return 503 with `Retry-After`.** The service now refuses writes with `503` when its memory-guard reaches `WRITE_MEMORY_HIGH_PERCENT` of the container limit, or when core's unindexed-write backlog is at the `WRITE_BACKLOG_PERCENT` cap. Queries, deletes and health are never refused. See [Write-memory guard](../service/guides/advanced/env-vars#write-memory-guard).
+- **Better errors for license and TLS problems.** Transient outages reaching the license service no longer blame the license key, and TLS errors name the missing CA bundle when that's the cause. Client startup and `create_collection` no longer block on telemetry reachability — the init event is flushed asynchronously.
+
+## New SDK option
+
+- **`write_backlog_mib` / `WriteBacklogMiB`.** All SDKs expose core's unindexed-write cap as a client option: `write_backlog_mib` on the Python `Client`, `WriteBacklogMiB` on the Go `ClientOptions`, and the matching slot in the C API. The service sets it automatically from `WRITE_BACKLOG_PERCENT`; embedded users configure it directly. A value of `0` or unset keeps the cap off.
