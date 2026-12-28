@@ -1,0 +1,42 @@
+---
+title: "v0.19.1 Index Rebuild"
+sidebarTitle: "v0.19.1 Index Rebuild"
+mode: "wide"
+noindex: true
+---
+
+v0.19.1 changes the stored index format and makes the new filtered-query path the default. Indexes written by any earlier CyborgDB version must be rebuilt before they can be opened on v0.19.1 or later.
+
+## What changed
+
+Two pieces of the index on disk now carry data that older builds did not write:
+
+- **Packed metadata postings.** Metadata postings are stored in fixed-size records of up to 1,024 entries per record.
+- **PQ codes by id.** A PQ (product-quantization) code is written for every indexed row, keyed by id, so filtered queries can score an exact candidate set without re-reading forward vectors.
+
+Both were previously opt-in behind `CYBORG_EXPERIMENT_PACKED_POSTINGS` and `CYBORG_EXPERIMENT_PQ_BY_ID` on the engine, and behind `CYBORGDB_EXPERIMENT_*` switches on the core query path. All of those switches are gone — the features are always on, with no runtime toggle.
+
+## Who is affected
+
+Any index built against a CyborgDB version earlier than v0.19.1 — including v0.18.x and earlier v0.19 pre-releases that did not carry the by-id codes — cannot be opened on v0.19.1. The service will not silently upgrade the format on open.
+
+## What to do
+
+Rebuild each affected index against v0.19.1. Reindexing is a one-time operation per index; day-to-day writes and queries need no changes.
+
+If you have many indexes to rebuild, stage the upgrade: run v0.19.1 against a scratch deployment, rebuild there, then cut traffic over. Older service instances cannot read an index that v0.19.1 has written either, so plan the rebuild on the version you intend to run.
+
+## Query-path behaviour you get once rebuilt
+
+The v0.19.1 default query path uses the new on-disk data to:
+
+- Combine indexed conjunction filters natively, instead of evaluating them in the result set.
+- Defer broad boolean leaves until after ranking.
+- Score large exact id sets (10,000+ ids) by their stored PQ codes rather than fetching forward vectors.
+- Cap forward-vector verification at `top_k * 10` candidates.
+
+These changes shift the cost of filtered queries toward smaller, bounded work, with the largest wins on dense metadata filters and high-concurrency workloads. Unfiltered and sparse-filter queries are unchanged.
+
+## No API or SDK changes
+
+The SDK surface, REST contract and client options are the same as the rest of the v0.19 line — see the [v0.19 Breaking Changes](./v0-19-breaking-changes) page for the renames and new behaviours that apply to the whole v0.19 train. No new environment variables, request fields or client options are introduced by v0.19.1.
