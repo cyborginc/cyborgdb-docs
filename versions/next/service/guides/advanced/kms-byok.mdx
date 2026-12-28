@@ -31,7 +31,7 @@ The service uses the **standard AWS credential provider chain** to reach `aws-km
 | Off-AWS / local | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (and optionally `AWS_SESSION_TOKEN`) env vars, or `AWS_PROFILE` pointing at `~/.aws/credentials` | Default chain picks them up |
 | Off-AWS, BYOK | Local credentials *plus* `role_arn` + `external_id` on the slot | Local creds → `sts:AssumeRole` |
 
-<Note>The `CYBORGDB_S3_*` storage credentials are deliberately **separate** from `AWS_*` KMS credentials. KMS uses the AWS default chain (or AssumeRole); S3 storage uses its own explicit keys when both `CYBORGDB_S3_ACCESS_KEY` and `CYBORGDB_S3_SECRET_KEY` are set. Set both for a non-AWS storage backend (MinIO, R2, etc.); if either is unset, storage falls back to the same AWS default chain that KMS uses.</Note>
+<Note>The `CYBORGDB_S3_*` storage credentials are deliberately **separate** from `AWS_*` KMS credentials. KMS uses the AWS default chain (or AssumeRole); S3 storage uses its own explicit keys when both `CYBORGDB_S3_ACCESS_KEY` and `CYBORGDB_S3_SECRET_KEY` are set. Set both for a non-AWS storage backend (MinIO, R2, etc.); if both are unset, storage falls back to the same AWS default chain that KMS uses.</Note>
 
 ### Required IAM permissions (per provider)
 

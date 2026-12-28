@@ -398,7 +398,7 @@ curl -X POST "http://localhost:8000/v1/vectors/upsert" \
 
 In this example, the `embedding_model` will automatically generate embeddings for the `contents` field. The contents will also be stored alongside the generated embeddings.
 
-This feature uses various embedding models available through the service. You can use any model supported by the CyborgDB service, including models from the [HuggingFace Model Hub](https://huggingface.co/models).
+This feature uses various embedding models available through the service. You can use any model supported by the CyborgDB service; list them with [`GET /v1/embedding-models`](../../rest-api/client/list-embedding-models).
 
 ## Automatic training on upsert
 

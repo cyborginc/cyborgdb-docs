@@ -270,11 +270,8 @@ The Python service is ideal for developers who prefer managing Python environmen
                 For production environments, consider using a process manager:
 
                 ```bash
-                # Using gunicorn (install separately)
-                pip install gunicorn
-                gunicorn cyborgdb_service.main:app --port 8000
-
-                # Using systemd service (Linux)
+                # Using systemd (Linux): first create a cyborgdb-service.service unit
+                # that runs the `cyborgdb-service` command (none is installed for you)
                 sudo systemctl enable cyborgdb-service
                 sudo systemctl start cyborgdb-service
                 ```

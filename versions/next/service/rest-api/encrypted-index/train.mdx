@@ -42,14 +42,14 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
   <ParamField body="n_lists" type="integer" default="null (auto)">
     Number of inverted lists to create. When `null` or omitted, automatically determines optimal value based on dataset size
   </ParamField>
-  <ParamField body="batch_size" type="integer" default={2048}>
-    Size of each training batch. **Currently ignored** — see warning below
+  <ParamField body="batch_size" type="integer" default="null (auto)">
+    Size of each training batch
   </ParamField>
   <ParamField body="max_iters" type="integer" default={100}>
-    Maximum training iterations. **Currently ignored** — see warning below
+    Maximum training iterations
   </ParamField>
   <ParamField body="tolerance" type="number" default={1e-6}>
-    Convergence tolerance. **Currently ignored** — see warning below
+    Convergence tolerance
   </ParamField>
   <ParamField body="max_memory" type="integer" default={0}>
     Maximum memory usage in MB (0 = no limit). **Currently ignored** — see warning below
@@ -57,7 +57,7 @@ When RBAC is not enabled (`CYBORGDB_SERVICE_ROOT_KEY` unset), no header is requi
 </Expandable>
 
 <Warning>
-Only `index_name`, `index_key`, and `n_lists` affect training. The remaining parameters — `batch_size`, `max_iters`, `tolerance`, and `max_memory` — are accepted and validated but **not applied**: the training job silently drops them and runs with built-in defaults. Sending them does not cause an error, but it has no effect. This will be fixed in an upcoming update.
+`max_memory` is accepted and validated but **not applied**. Sending it does not cause an error, but it has no effect.
 </Warning>
 
 ## Response
@@ -66,20 +66,12 @@ Only `index_name`, `index_key`, and `n_lists` affect training. The remaining par
 ```json
 {
   "status": "success",
-  "message": "Index 'my_index' trained successfully"
-}
-```
-
-**Training Failed:**
-```json
-{
-  "status": "error",
-  "message": "Training failed for 'my_index': internal error during training"
+  "message": "Collection 'my_index' trained successfully"
 }
 ```
 
 <Note>
-This endpoint blocks until training completes. It will return `"success"` when training finishes normally, or `"error"` if the training job fails — both as HTTP `200`, never an HTTP error status. The `"error"` message is generic; the underlying cause is written to the service logs, not the response. HTTP error codes below only cover failures *before* the job runs (auth, unknown index, malformed request).
+This endpoint blocks until training completes. It returns `"success"` when training finishes normally, or an HTTP error status if the training job fails.
 
 **Too few vectors is not reported as an error.** When the index holds fewer vectors than the training minimums (see [Training Requirements](#training-requirements)), the job skips training silently and still returns `"status": "success"` — the only trace is a warning in the service logs. Check your vector count before training.
 </Note>

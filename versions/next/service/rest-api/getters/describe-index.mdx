@@ -40,10 +40,14 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 
 ```json
 {
+  "collection_name": "my_index",
   "index_name": "my_index",
+  "index_type": "disk_ivf",
+  "training_state": "trained",
   "is_trained": true,
   "dimension": 384,
   "metric": "euclidean",
+  "storage_precision": "float32",
   "n_lists": 1024,
   "metadata_schema": {
     "title": {"filterable": true, "pattern": true, "full_text": false}
@@ -53,8 +57,17 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
 ```
 
 <Expandable title="response fields">
-  <ResponseField name="index_name" type="string">
-    Name of the index.
+  <ResponseField name="collection_name" type="string">
+    Name of the index. Also returned as `index_name`.
+  </ResponseField>
+  <ResponseField name="index_type" type="string">
+    Index type (`disk_ivf`).
+  </ResponseField>
+  <ResponseField name="training_state" type="string">
+    `untrained`, `training`, or `trained`.
+  </ResponseField>
+  <ResponseField name="storage_precision" type="string">
+    Precision the vectors are stored at, as set at create time.
   </ResponseField>
   <ResponseField name="is_trained" type="boolean">
     Whether the index has been trained for optimized queries.
@@ -76,7 +89,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
   </ResponseField>
 </Expandable>
 
-<Note>The response has no `index_type` or nested `index_config` field. There is a single index type, and its parameters are returned as top-level fields.</Note>
+<Note>The response has no nested `index_config` field. There is a single index type, and its parameters are returned as top-level fields.</Note>
 
 ## Exceptions
 

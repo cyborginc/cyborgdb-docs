@@ -24,7 +24,7 @@ store). Configure it with `CYBORGDB_DB_TYPE` plus the matching
 <Note>
 **Free tier vs paid.** `CYBORGDB_API_KEY` is the single switch between the two:
 
-- **Unset** → free tier. cyborgdb-core enforces a 1M-item-per-index cap. At startup the service logs `CYBORGDB_API_KEY not set — the service will run in free tier`. For evaluation only.
+- **Unset** → free tier. cyborgdb-core enforces a 1M-item-per-index cap. For evaluation only.
 - **Set to a paid key** (from the [CyborgDB dashboard](https://cyborgdb.co/new)) → unlimited items, full feature set.
 - **Set to a demo key** (from `cyborgdb.get_demo_api_key()` / `getDemoApiKey()` / `cyborgdb.GetDemoAPIKey(...)`) → also free tier, time-limited. Useful for evaluating without dashboard signup.
 
@@ -169,7 +169,7 @@ export CYBORGDB_S3_SECRET_KEY=minioadmin
         | `AUTO_TRAIN_MIN_VECTORS` | An untrained index is trained automatically once it holds more than this many vectors. Trained indexes are retrained automatically as they grow; see [How automatic training works](./train-index#how-automatic-training-works). | `65536` |
         | `AUTO_TRAIN_DISABLED` | Fully disable post-upsert auto-training and retraining. Explicit `train()` / `POST /v1/indexes/train` still work. Useful for benchmarking a fixed index state or controlling training timing yourself. | `false` |
 
-        <Note>GPU-accelerated query is not yet supported by `cyborgdb-core`. Passing `query` in `GPU_OPERATIONS` is silently ignored.</Note>
+        <Note>GPU-accelerated query is not yet supported by `cyborgdb-core`. Passing `query` in `GPU_OPERATIONS` is ignored.</Note>
     </Accordion>
     <Accordion title="Per-index KMS">
         Per-index KMS (BYOK) is configured exclusively via the YAML

@@ -6,7 +6,7 @@ playground: "simple"
 noindex: true
 ---
 
-Get the current training status including indexes being trained and the first-train vector-count floor.
+Get the current training status including indexes being trained or queued.
 
 ## Authentication
 
@@ -26,37 +26,27 @@ This is a GET request with no request body. Authentication is required via the a
 
 ```json
 {
+  "training_collections": ["my_index", "semantic_index"],
   "training_indexes": ["my_index", "semantic_index"],
-  "retrain_threshold": 65536,
   "currently_training": "my_index",
+  "queued_collections": ["semantic_index"],
   "queued_indexes": ["semantic_index"],
-  "worker_running": true,
-  "worker_pid": 0,
-  "global_training": {}
+  "worker_running": true
 }
 ```
 
 <Expandable title="response fields">
-  <ResponseField name="training_indexes" type="array[string]">
-    List of index names currently being trained or queued for training
+  <ResponseField name="training_collections" type="array[string]">
+    List of index names currently being trained or queued for training. Also returned as `training_indexes`
   </ResponseField>
-  <ResponseField name="retrain_threshold" type="integer">
-    Vector-count floor before the first automatic training: an untrained index is auto-trained once `num_vectors > retrain_threshold`. Reflects the service's `AUTO_TRAIN_MIN_VECTORS` setting (default 65536).
+  <ResponseField name="currently_training" type="string">
+    Name of the index currently being trained, or an empty string if none
   </ResponseField>
-  <ResponseField name="currently_training" type="string | null">
-    Name of the index currently being trained, or null if none
-  </ResponseField>
-  <ResponseField name="queued_indexes" type="array[string]">
-    List of indexes queued for training (waiting their turn)
+  <ResponseField name="queued_collections" type="array[string]">
+    List of indexes queued for training (waiting their turn). Also returned as `queued_indexes`
   </ResponseField>
   <ResponseField name="worker_running" type="boolean">
     Whether the training worker thread is active
-  </ResponseField>
-  <ResponseField name="worker_pid" type="integer">
-    _(Deprecated)_ Always 0. Kept for SDK backward compatibility
-  </ResponseField>
-  <ResponseField name="global_training" type="object">
-    _(Deprecated)_ Always empty object. Kept for SDK backward compatibility
   </ResponseField>
 </Expandable>
 
@@ -64,7 +54,7 @@ This is a GET request with no request body. Authentication is required via the a
 
 Training state is inferred from the `currently_training` and `queued_indexes` fields:
 
-- If `currently_training` is non-null, that index is actively being trained
+- If `currently_training` is non-empty, that index is actively being trained
 - Indexes in `queued_indexes` are waiting their turn
 - An index not in either field has completed or has not been trained
 
@@ -122,19 +112,9 @@ while true; do
 done
 ```
 
-**Check First-Train Floor:**
-```bash
-# Get the current first-train vector-count floor
-threshold=$(curl -s -X GET "http://localhost:8000/v1/indexes/training-status" \
-     -H "X-API-Key: cyborg_your_api_key_here" | \
-     jq '.retrain_threshold')
-
-echo "Untrained indexes will auto-train once they exceed ${threshold} vectors"
-```
-
 <Note>
 Training is automatically triggered when:
-1. An untrained index's vector count exceeds the first-train floor (`num_vectors > retrain_threshold`)
+1. An untrained index's vector count exceeds the first-train floor (`AUTO_TRAIN_MIN_VECTORS`, default 65536)
 2. A trained index grows enough that its optimal number of inverted lists exceeds the current `n_lists`
 3. Manual training is requested via the `/v1/indexes/train` endpoint
 

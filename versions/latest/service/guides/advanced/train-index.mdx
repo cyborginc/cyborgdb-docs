@@ -69,6 +69,8 @@ Parameters are available to customize the training process:
 | `tolerance` | `float`| `None` | _(Optional)_ Convergence tolerance for training completion. When `None`, the server uses 1e-6. |
 | `max_memory` | `int` | `None` (0) | _(Optional)_ Maximum memory usage in MB. When `None` or 0, no memory limit is applied. |
 
+<Note>`batch_size`, `max_iters`, `tolerance`, and `max_memory` are accepted but not applied; only `n_lists` affects training.</Note>
+
 `n_lists` is the number of clusters into which each vector in the index can be categorized. Typically, the higher the value, the higher the recall (but also the slower the indexing process). As a good rule of thumb, `n_lists` should be:
 
 - A base-2 number (e.g., `2,048`, `4,096`). Not a requirement, but yields performance optimizations.

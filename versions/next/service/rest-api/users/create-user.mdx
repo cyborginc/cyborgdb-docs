@@ -76,7 +76,7 @@ The returned `api_key` is shown only in this response and is never persisted by 
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        `permissions` is missing, empty, or contains values outside `{"read", "write"}`. Also returned when `index_key` is sent in the request body — supply it via the `X-Index-Key` header instead.
+        `permissions` is empty, or contains values outside `{"read", "write"}`. Also returned when `index_key` is sent in the request body — supply it via the `X-Index-Key` header instead.
     </Accordion>
     <Accordion title="401 Unauthorized">
         Authentication failed (invalid root API key).
