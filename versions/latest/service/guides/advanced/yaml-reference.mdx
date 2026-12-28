@@ -51,10 +51,10 @@ service:
   ssl_key_path:  /etc/cyborgdb/tls/key.pem         # string. Default: unset (HTTP).
 
   # ---- Keys ----
-  cyborgdb_api_key: ${CYBORGDB_API_KEY}            # string. Optional. Core license key — free tier
+  cyborgdb_api_key: ${CYBORGDB_API_KEY:-}          # string. Optional. Core license key — free tier
                                                    # (1M items/index) when unset. NOT an
                                                    # authentication credential.
-  cyborgdb_service_root_key: ${CYBORGDB_SERVICE_ROOT_KEY}  # string. Optional. When set, enables
+  cyborgdb_service_root_key: ${CYBORGDB_SERVICE_ROOT_KEY:-}  # string. Optional. When set, enables
                                                    # authentication/RBAC: clients must send this
                                                    # root key or a cdbk_ user token as X-API-Key.
                                                    # When unset, no header is required.
@@ -108,7 +108,7 @@ kms:
                                                    #             Secrets Manager; local AES-GCM).
       key_id:   alias/cyborgdb-default             # string. REQUIRED. KMS key id/ARN or
                                                    # Secrets Manager name/ARN, depending on provider.
-      region:   us-east-1                          # string. REQUIRED.
+      region:   us-east-1                          # string. Optional. Default: the AWS SDK's region.
 
       # BYOK (cross-account access): optional triple.
       role_arn:    ${ACME_BYOK_ROLE_ARN}           # string. Optional. Service calls sts:AssumeRole.
@@ -142,7 +142,7 @@ Both providers accept `role_arn` + `external_id` for cross-account (BYOK) access
 
 ```yaml
 service:
-  cyborgdb_api_key: ${CYBORGDB_API_KEY}   # optional license key; free tier when unset
+  cyborgdb_api_key: ${CYBORGDB_API_KEY:-}   # optional license key; free tier when unset
 ```
 
 **Production — S3 on AWS with instance role, TLS, RBAC:**
@@ -191,7 +191,7 @@ kms:
 - Invalid `cyborgdb_db_type` (anything not in `disk | s3`) — startup fails fast with a clear error.
 - `CYBORGDB_CONFIG_FILE` set to a missing path — hard error.
 - `${VAR}` referencing an unset env var — hard error at parse time.
-- KMS slot with missing `provider`/`key_id`/`region` — load-time error when the first index references the slot.
+- KMS slot with a missing or unsupported `provider` — startup fails. A missing `key_id` is an error when an index first uses the slot.
 - `cyborgdb_s3_endpoint` set without explicit `cyborgdb_s3_access_key` + `cyborgdb_s3_secret_key` — startup fails (the AWS chain is bypassed for custom endpoints).
 
 ## See also

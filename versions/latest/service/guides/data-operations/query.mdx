@@ -12,7 +12,7 @@ query_vector = [0.5, 0.9, 0.2, 0.7]
 top_k = 10
 
 # Perform query
-results = index.query(query_vectors=query_vector, top_k=top_k)
+results = index.query(query_vectors=query_vector, top_k=top_k, include=["distance"])
 
 print(results)
 # Example results (flat list for single query)
@@ -25,7 +25,7 @@ const queryVectors = [0.5, 0.9, 0.2, 0.7];
 const topK = 10;
 
 // Perform query
-const response = await index.query({ queryVectors, topK });
+const response = await index.query({ queryVectors, topK, include: ["distance"] });
 
 console.log(response.results);
 // Example results (flat list for single query)
@@ -40,7 +40,7 @@ const queryVectors: number[] = [0.5, 0.9, 0.2, 0.7];
 const topK: number = 10;
 
 // Perform query
-const params = { queryVectors, topK };
+const params = { queryVectors, topK, include: ["distance"] };
 const response: QueryResponse = await index.query(params);
 
 console.log(response.results);
@@ -310,7 +310,7 @@ For more details on metadata filters, see the [Metadata Filtering](./metadata-fi
 
 ## Automatic Embedding Generation
 
-<Tip>To use automatic embedding generation, use the [Docker Service](../intro/quickstart-docker) or install with `pip install "cyborgdb-service[embeddings]"`</Tip>
+<Tip>To use automatic embedding generation, use the [Docker Service](../intro/quickstart-docker) or install with `pip install cyborgdb-service`</Tip>
 
 If you provided an `embedding_model` during index creation, you can automatically generate embeddings for queries by providing `query_contents` to the `query()` call:
 

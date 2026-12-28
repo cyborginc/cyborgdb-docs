@@ -68,7 +68,7 @@ curl -X DELETE "http://localhost:8000/v1/indexes/documents/users/a1b2c3d4e5f6" \
 
 **Verify revocation:**
 ```bash
-# Any subsequent request using the revoked cdbk_... key will fail with 401
+# Any subsequent request using the revoked cdbk_... key will fail with 403
 curl -X POST "http://localhost:8000/v1/vectors/query" \
      -H "X-API-Key: cdbk_revoked_key" \
      -H "Content-Type: application/json" \

@@ -39,7 +39,7 @@ When RBAC is on, the service classifies every `X-API-Key` request header:
 |---|---|---|
 | `root` | `CYBORGDB_SERVICE_ROOT_KEY` | Full admin: create/train/delete indexes; mint/list/revoke users; all data operations. |
 | `user` | A `cdbk_…` token minted via `POST /v1/indexes/{name}/users` | Data operations on **one** index, gated by the `read` / `write` permission set requested at mint time. Cannot create/delete indexes or manage users. |
-| *(anything else)* | Any other value — including the `CYBORGDB_API_KEY` license key — or no header at all | Rejected with `401`. (`GET /health` is exempt — it never requires a key.) |
+| *(anything else)* | Any other value — including the `CYBORGDB_API_KEY` license key — or no header at all | Rejected with `401`. (`GET /v1/health` is exempt — it never requires a key.) |
 
 If `CYBORGDB_SERVICE_ROOT_KEY` is unset, authentication is disabled entirely — RBAC is strictly opt-in.
 
@@ -198,7 +198,7 @@ A typical operator workflow for onboarding a new tenant:
         curl -X DELETE "http://localhost:8000/v1/indexes/acme-documents/users/<user_id>" \
              -H "X-API-Key: $CYBORGDB_SERVICE_ROOT_KEY"
         ```
-        Revocation is immediate — the tenant's next request fails with 401.
+        Revocation is immediate — the tenant's next request fails with 403.
     </Step>
 </Steps>
 
@@ -210,6 +210,6 @@ A typical operator workflow for onboarding a new tenant:
 
 ## See also
 
-- [Per-Index KMS & BYOK](./kms-byok) — required for per-user keys.
+- [Per-Index KMS & BYOK](./kms-byok) — server-side index keys; optional for per-user keys.
 - [Environment Variables](./env-vars) — `CYBORGDB_SERVICE_ROOT_KEY`, `INDEX_KEK_CACHE_TTL_SECONDS`.
 - REST API: [Create User](../../rest-api/users/create-user), [List Users](../../rest-api/users/list-users), [Delete User](../../rest-api/users/delete-user).

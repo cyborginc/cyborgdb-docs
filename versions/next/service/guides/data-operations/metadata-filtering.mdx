@@ -219,6 +219,7 @@ CyborgDB supports a subset of [MongoDB's Query and Projection Operators](https:/
 | `$and` | `array` | Logical AND - matches vectors that satisfy all conditions in the array |
 | `$or` | `array` | Logical OR - matches vectors that satisfy at least one condition in the array |
 | `$not` | `object` | Logical NOT - matches vectors that do not satisfy the condition |
+| `$nor` | `array` | Logical NOR - matches vectors that satisfy none of the conditions in the array |
 | `$exists` | `boolean` | Matches vectors that have (or do not have) the specified field |
 | `$eq` | `Boolean`, `Number`, `String` | Matches vectors with the metadata that is equal to the filter value |
 | `$ne` | `Boolean`, `Number`, `String` | Matches vectors with the metadata that is not equal to the filter value |
@@ -228,3 +229,5 @@ CyborgDB supports a subset of [MongoDB's Query and Projection Operators](https:/
 | `$gte` | `Number` | Matches vectors with metadata that is greater than or equal to the filter value |
 | `$lt` | `Number` | Matches vectors with metadata that is less than the filter value |
 | `$lte` | `Number` | Matches vectors with metadata that is less than or equal to the filter value |
+| `$regex` | `String` | Matches vectors with metadata that matches the regular expression |
+| `$contains` | `String` | Matches vectors with metadata that contains the filter value |

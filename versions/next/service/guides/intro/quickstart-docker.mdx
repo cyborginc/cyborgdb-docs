@@ -412,8 +412,7 @@ The Docker service is ideal for teams looking to self-host CyborgDB in cloud, on
 
 <Accordion title="Technical Specifications">
 
-- **Base Image**: `python:3.14-slim`
-- **Python Version**: 3.14
+- **Base Image**: `gcr.io/distroless/cc-debian12:nonroot` (no shell or Python)
 - **Docker Image Size**: about 124 MB compressed (no PyTorch bundled; see the Docker Hub page for the current size)
 - **Platform**: linux/amd64, linux/arm64
 - **Default Port**: 8000

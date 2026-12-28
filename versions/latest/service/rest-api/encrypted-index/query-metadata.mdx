@@ -38,7 +38,7 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     32-byte encryption key as a hex string. Required for indexes created with the SDK-supplied KEK path; omit for KMS-backed indexes (the service resolves the key from the index's stored key envelope).
   </ParamField>
   <ParamField body="filters" type="object" default={{}}>
-    Metadata filters as a JSON object; empty matches everything. Same operators as `/v1/vectors/query` except `$type`. See [Filter constraints](#filter-constraints) below.
+    Metadata filters as a JSON object; empty matches everything. Same operators as `/v1/vectors/query`. See [Filter constraints](#filter-constraints) below.
   </ParamField>
   <ParamField body="top_k" type="integer">
     Cap on the number of IDs returned; omit for all matches. Applied **after** `order_by`, so it yields the first N of the sorted result.
@@ -69,7 +69,7 @@ Unlike `/v1/vectors/query`, which falls back to a post-filter over the decrypted
 
 - `$regex` / `$contains` require the field to have been declared `pattern: true` at index create time.
 - A field declared `filterable: false` cannot be filtered on here at all.
-- `$type` is not supported on this endpoint.
+- `$type` is not supported, here or on `/v1/vectors/query`.
 
 Any of these come back as 400 with the reason; use `/v1/vectors/query` with a vector for filters that need the post-filter path. Nested dot-paths (`loc.city`) are supported.
 

@@ -46,17 +46,13 @@ Any valid credential is accepted — the root key or a per-user `cdbk_` token. W
     "item_3",
     "item_4",
     "item_5"
-  ],
-  "count": 5
+  ]
 }
 ```
 
 <Expandable title="response fields">
   <ResponseField name="ids" type="array[string]">
     List of all item IDs in the index
-  </ResponseField>
-  <ResponseField name="count" type="integer">
-    Total number of IDs in the index
   </ResponseField>
 </Expandable>
 
@@ -99,7 +95,7 @@ count=$(curl -s -X POST "http://localhost:8000/v1/vectors/list_ids" \
      -d '{
        "index_name": "my_index",
        "index_key": "your_64_character_hex_key_here"
-     }' | jq '.count')
+     }' | jq '.ids | length')
 
 echo "Index contains $count items"
 

@@ -110,7 +110,7 @@ The recorded policy is echoed back on `POST /v1/indexes/describe` under `metadat
 ```json
 {
   "status": "success",
-  "message": "Index 'my_index' created successfully"
+  "message": "Collection 'my_index' created successfully"
 }
 ```
 
@@ -118,13 +118,16 @@ The recorded policy is echoed back on `POST /v1/indexes/describe` under `metadat
 
 <AccordionGroup>
     <Accordion title="400 Bad Request">
-        Index name already exists. Also raised for missing/conflicting key parameters (both `index_key` and `kms_name` supplied, or neither), and for BM25 parameter violations: `bm25_k1` / `bm25_b` supplied for an index with no `full_text` field, `bm25_k1 < 0`, `bm25_b` outside `[0, 1]`, or a `text_fields` entry naming a field the schema sets `full_text=false`
+        Raised for missing/conflicting key parameters (both `index_key` and `kms_name` supplied, or neither), and for BM25 parameter violations: `bm25_k1` / `bm25_b` supplied for an index with no `full_text` field, `bm25_k1 < 0`, `bm25_b` outside `[0, 1]`, or a `text_fields` entry naming a field the schema sets `full_text=false`
     </Accordion>
     <Accordion title="401 Unauthorized">
-        Authentication failed (invalid API key)
+        Authentication failed (invalid API key), or the KMS refused the wrap operation
     </Accordion>
     <Accordion title="403 Forbidden">
         Authenticated with a per-user (`cdbk_`) key — this operation requires the admin (root) API key
+    </Accordion>
+    <Accordion title="409 Conflict">
+        Index name already exists
     </Accordion>
     <Accordion title="422 Unprocessable Entity">
         Invalid request parameters — including `metadata_schema` with `pattern=true` but `filterable=false`, `full_text=true` combined with `pattern=true` or an explicit `filterable=true`, an empty field name, or an empty `text_fields` entry
@@ -132,8 +135,8 @@ The recorded policy is echoed back on `POST /v1/indexes/describe` under `metadat
     <Accordion title="500 Internal Server Error">
         Internal server error
     </Accordion>
-    <Accordion title="502 Bad Gateway">
-        KMS error (e.g. wrap operation failed)
+    <Accordion title="503 Service Unavailable">
+        KMS provider did not answer
     </Accordion>
 </AccordionGroup>
 

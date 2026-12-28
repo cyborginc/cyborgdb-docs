@@ -151,7 +151,7 @@ export CYBORGDB_S3_SECRET_KEY=minioadmin
         | `SSL_CERT_PATH` | Path to TLS certificate | unset (HTTP) |
         | `SSL_KEY_PATH` | Path to TLS private key | unset (HTTP) |
 
-        <Note>HTTPS is enabled automatically when both `SSL_CERT_PATH` and `SSL_KEY_PATH` are set and both files exist. Otherwise the service starts on HTTP.</Note>
+        <Note>HTTPS is enabled automatically when both `SSL_CERT_PATH` and `SSL_KEY_PATH` are set. With neither set the service starts on HTTP; with only one set, or a file it cannot read, it refuses to start.</Note>
     </Accordion>
     <Accordion title="Per-keystore RAM cache">
         Applied to every newly created index. `cyborgdb-core` caches
@@ -331,6 +331,6 @@ docker run -p 8000:8000 --env-file .env cyborginc/cyborgdb-service:latest
     <Accordion title="TLS not enabling">
         Both `SSL_CERT_PATH` and `SSL_KEY_PATH` must be set **and
         both files must exist on disk** before the service starts.
-        Missing either falls back to HTTP silently.
+        Missing either is a startup error.
     </Accordion>
 </AccordionGroup>
