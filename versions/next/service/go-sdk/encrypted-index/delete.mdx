@@ -15,7 +15,7 @@ func (e *EncryptedIndex) Delete(ctx context.Context, ids []string) error
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `ctx` | `context.Context` | Context for cancellation and deadlines. |
-| `ids` | `[]string` | IDs of the items to delete. An empty slice is a no-op. |
+| `ids` | `[]string` | IDs of the items to delete. An empty, non-nil slice is a no-op; `nil` returns a `*ValidationError`. |
 
 ### Returns
 

@@ -191,7 +191,7 @@ KMSBlob(kms_name: str = "",
 | `key_id` | `str` | Identifier of the wrapping key within the KMS. |
 | `region` | `str` | Region of the KMS / key. |
 | `wrapped_kek` | `bytes` | The wrapped index KEK. |
-| `version` | `int` | Envelope version. |
+| `version` | `int` | Envelope schema version. Leave it at `1`; an envelope stored with any other value can't be read back. |
 | `created_at` | `int` | Creation timestamp (unix epoch seconds). |
 
 ### Example Usage

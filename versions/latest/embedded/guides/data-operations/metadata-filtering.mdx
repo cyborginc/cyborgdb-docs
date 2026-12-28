@@ -81,10 +81,12 @@ CyborgDB supports a subset of [MongoDB's Query and Projection Operators](https:/
 | `$lte` | `Number` | Matches vectors with metadata that is less than or equal to the filter value |
 | `$regex` | `String` | Matches vectors whose metadata string matches the given pattern (see [Regex patterns](#regex-patterns)) |
 | `$contains` | `String` | Matches vectors whose metadata string contains the given substring |
+| `$and`, `$or`, `$nor` | `Array` | Combines an array of filters |
+| `$not` | `Object` | Negates a filter |
 
 ### Regex patterns
 
-`$regex` and `$contains` patterns are evaluated by [RE2](https://github.com/google/re2/wiki/Syntax), matched **unanchored** — the same convention as MongoDB's `$regex`. Anchor with `^` and `$` explicitly if you need a full-string match.
+`$regex` patterns are evaluated by [RE2](https://github.com/google/re2/wiki/Syntax), matched **unanchored** — the same convention as MongoDB's `$regex`. Anchor with `^` and `$` explicitly if you need a full-string match.
 
 RE2 is linear-time and safe against catastrophic-backtracking patterns, but accepts a narrower syntax than PCRE / ECMAScript regex. In particular:
 

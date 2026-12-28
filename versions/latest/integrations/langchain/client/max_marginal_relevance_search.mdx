@@ -118,7 +118,7 @@ Returns documents selected using maximal marginal relevance to balance relevance
         ```typescript
         maxMarginalRelevanceSearch(
             query: string,
-            options: { k?: number; fetchK?: number; lambda?: number; filter?: Record<string, any> }
+            options: { k: number; fetchK?: number; lambda?: number; filter?: Record<string, any> }
         ): Promise<Document[]>
         ```
 
@@ -127,7 +127,7 @@ Returns documents selected using maximal marginal relevance to balance relevance
         | Parameter | Type | Description |
         |-----------|------|-------------|
         | `query` | `string` | Query text to search for |
-        | `options.k` | `number` | _(Optional)_ Number of documents to return |
+        | `options.k` | `number` | Number of documents to return |
         | `options.fetchK` | `number` | _(Optional)_ Number of documents to fetch before reranking |
         | `options.lambda` | `number` | _(Optional)_ Diversity control: 0 = max diversity, 1 = min diversity |
         | `options.filter` | `Record<string, any>` | _(Optional)_ Metadata filters to apply |

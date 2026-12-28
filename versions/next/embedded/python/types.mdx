@@ -181,16 +181,14 @@ class StoragePrecision(str, Enum):
 
 ## KMSBlob
 
-`KMSBlob` describes a per-index envelope recording how the index KEK is wrapped by an external KMS. It is used with the module-level KMS functions (`create_index_kms`, `push_index_kms`, `get_index_kms`, `delete_index_kms`). This is an advanced, optional surface primarily for the service layer; embedded SDK users supplying their own KEK can ignore it or use `provider="none"`.
+`KMSBlob` describes a per-index envelope recording how the index KEK is wrapped by an external KMS. It is used with the module-level KMS functions (`push_index_kms`, `get_index_kms`) and the `kms` argument of [`create_index()`](./client/create-index). This is an advanced, optional surface primarily for the service layer; embedded SDK users supplying their own KEK can ignore it or use `provider="none"`.
 
 ```text
 KMSBlob(kms_name: str = "",
         provider: str = "",
         key_id: str = "",
         region: str = "",
-        wrapped_kek: bytes = b"",
-        version: int = 1,
-        created_at: int = 0)
+        wrapped_kek: bytes = b"")
 ```
 
 ### Fields
@@ -202,8 +200,6 @@ KMSBlob(kms_name: str = "",
 | `key_id` | `str` | Identifier of the wrapping key within the KMS. |
 | `region` | `str` | Region of the KMS / key. |
 | `wrapped_kek` | `bytes` | The wrapped index KEK. |
-| `version` | `int` | Envelope version. |
-| `created_at` | `int` | Creation timestamp (unix epoch seconds). |
 
 ### Example Usage
 

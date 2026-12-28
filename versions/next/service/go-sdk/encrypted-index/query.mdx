@@ -70,7 +70,7 @@ A query with exactly one vector always returns single results, even when it's se
 <AccordionGroup>
     <Accordion title="*ValidationError">
         - Wraps `ErrEmptyQueryVectors`, `ErrInconsistentDimension`, or `ErrUnsupportedQueryType`. A `BinaryQueryParams` has no vectors or vectors of different lengths, or `input` is another type. Returned before any request is sent.
-        - The service rejects the query (HTTP `400`/`422`): no query input, wrong vector dimension, `Text` on an index without full-text fields, or an out-of-range `Alpha`, `RrfK`, or `WindowMult`. Other numeric parameters aren't range-checked.
+        - The service rejects the query (HTTP `400`/`422`): no query input, wrong vector dimension, `Text` on an index without full-text fields, or an out-of-range `Alpha`, `RrfK`, or `WindowMult`. `TopK` above `10000` is also rejected.
     </Accordion>
     <Accordion title="*AuthenticationError">
         The `apiKey` is invalid (HTTP `401`).

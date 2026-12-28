@@ -34,7 +34,7 @@ The `*EncryptedIndex` bound to the loaded index.
         No index named `indexName` exists, or `indexKey` doesn't match (HTTP `404`, in most cases).
     </Accordion>
     <Accordion title="*AuthenticationError">
-        `indexKey` doesn't match an index that has vectors and is already in the service's cache, or the client's `apiKey` is missing or invalid; or, for a KMS-backed index, its KMS slot is missing or the provider call fails (HTTP `401`).
+        `indexKey` doesn't match the index, or the client's `apiKey` is missing or invalid; or, for a KMS-backed index, its KMS slot is missing or the provider call fails (HTTP `401`).
     </Accordion>
     <Accordion title="*ServiceError">
         The service returns `5xx`.
@@ -46,7 +46,7 @@ The `*EncryptedIndex` bound to the loaded index.
 
 See [Errors](../errors).
 
-<Note>A wrong key returns `*AuthenticationError` (HTTP `401`) when the index has vectors and the service already has it cached, and `*NotFoundError` (HTTP `404`) otherwise, for example on an empty index or right after the service restarts. Catch both when checking for a bad key.</Note>
+<Note>A wrong key returns `*AuthenticationError` (HTTP `401`). `*NotFoundError` (HTTP `404`) means the index doesn't exist.</Note>
 
 ### Example Usage
 

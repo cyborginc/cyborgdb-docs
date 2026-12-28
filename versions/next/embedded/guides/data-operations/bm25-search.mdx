@@ -103,7 +103,7 @@ results = index.query_metadata(
     top_k=10,
     index_key=index_key,
 )
-# [{"id": "a1", "score": 2.63}, {"id": "a2", "score": 1.15}, ...]
+# [{"id": "a1", "score": 2.63}]
 
 for r in results:
     print(r["id"], r["score"])
@@ -158,7 +158,7 @@ results = index.query(
     include=["metadata"],
     index_key=index_key,
 )
-# [{"id": "a1", "score": 0.0161, "metadata": {...}}, ...]
+# [{"id": "a1", "score": 0.0164, "metadata": {...}}, ...]
 ```
 
 Hybrid results carry `score` (fused relevance, larger = better) and **never** `distance` — a document matched by text alone has no vector distance to report.

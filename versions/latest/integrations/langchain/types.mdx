@@ -148,7 +148,7 @@ mode: "wide"
 
         # Nested fields
         filter = {
-            "metadata.author": "John Doe"
+            "author.name": "John Doe"  # metadata={"author": {"name": "John Doe"}}
         }
         ```
 
@@ -259,7 +259,7 @@ mode: "wide"
 
         ## Embeddings
 
-        The Python SDK supports the same embedding types as the Embedded library:
+        The Python SDK supports these embedding types:
 
         | Type | Description | Example |
         |------|-------------|---------|

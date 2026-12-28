@@ -25,7 +25,7 @@ Returns a LangChain `VectorStoreRetriever` for use in chains and agents.
         ### Example Usage
 
         ```python
-        from langchain.chains import RetrievalQA
+        from langchain_classic.chains import RetrievalQA  # pip install langchain-classic
         from langchain_openai import ChatOpenAI
 
         # Create a retriever from the vector store
@@ -70,7 +70,7 @@ Returns a LangChain `VectorStoreRetriever` for use in chains and agents.
         ### Example Usage
 
         ```python
-        from langchain.chains import RetrievalQA
+        from langchain_classic.chains import RetrievalQA  # pip install langchain-classic
         from langchain_openai import ChatOpenAI
 
         retriever = store.as_retriever(
@@ -110,7 +110,7 @@ Returns a LangChain `VectorStoreRetriever` for use in chains and agents.
 
         ```typescript
         import { ChatOpenAI } from '@langchain/openai';
-        import { RetrievalQAChain } from 'langchain/chains';
+        import { RetrievalQAChain } from '@langchain/classic/chains';
 
         const retriever = store.asRetriever({ k: 5 });
 

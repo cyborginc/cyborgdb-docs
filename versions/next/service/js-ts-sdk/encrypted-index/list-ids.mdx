@@ -7,12 +7,12 @@ noindex: true
 Returns every item ID in the index.
 
 ```typescript
-async listIds(): Promise<{ ids: string[]; count: number }>
+async listIds(): Promise<{ ids: string[] }>
 ```
 
 ### Returns
 
-`Promise<{ ids, count }>`: all IDs in the index and how many there are.
+`Promise<{ ids }>`: all IDs in the index. Use `ids.length` for how many there are.
 
 ### Exceptions
 
@@ -30,8 +30,8 @@ See [Errors](../errors) for the full hierarchy.
 ### Example Usage
 
 ```typescript
-const { ids, count } = await index.listIds();
-console.log(count);
+const { ids } = await index.listIds();
+console.log(ids.length);
 // Output: 3
 
 console.log(ids.includes('doc1'));

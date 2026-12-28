@@ -21,13 +21,13 @@ func (e *EncryptedIndex) Get(ctx context.Context, ids []string, include []string
 
 ### Returns
 
-`*GetResponse`, whose `Results` has one entry per ID found. IDs that don't exist are left out without an error, and an empty `ids` slice returns no results. When `include` doesn't contain `"vector"`, an existing item that has none of the requested fields is also left out.
+`*GetResponse`, whose `Results` has one entry per ID found. IDs that don't exist are left out without an error, and an empty, non-nil `ids` slice returns no results (`nil` returns a `*ValidationError`). When `include` doesn't contain `"vector"`, an existing item that has none of the requested fields is also left out.
 
 | Field / method | Description |
 |----------------|-------------|
 | `Id string` | Always set. |
 | `Vector []float32` | When `"vector"` is in `include`. |
-| `GetContents() string` | When `"contents"` is in `include`. `""` if the item has no contents. |
+| `GetDocument() string` | When `"contents"` is in `include`. `""` if the item has no contents. |
 | `Metadata map[string]interface{}` | When `"metadata"` is in `include`. Numbers decode as `float64`. |
 
 ### Errors
@@ -52,7 +52,7 @@ if err != nil {
 }
 
 for _, item := range res.Results {
-    fmt.Printf("%s %q %v\n", item.Id, item.GetContents(), item.Metadata)
+    fmt.Printf("%s %q %v\n", item.Id, item.GetDocument(), item.Metadata)
 }
 // Output:
 // doc1 "First document" map[]

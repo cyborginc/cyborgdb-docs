@@ -5,7 +5,7 @@ mode: "wide"
 
 Once you've added items to an encrypted index, you can query the index to retrieve the items that match a given query. This is done via `query()`.
 
-In Python, results are returned as a `list[dict]` with string keys — access fields with `r["id"]`, `r["distance"]`, and `r["metadata"]`. A batch query returns a `list[list[dict]]`.
+In Python, results are returned as a `list[dict]` with string keys — access fields with `r["id"]`, `r["distance"]`, and `r["metadata"]`. A batch query returns a `list[list[dict]]`, or a flat `list[dict]` when the batch has a single vector.
 
 <CodeGroup>
 ```python Python icon="python"
