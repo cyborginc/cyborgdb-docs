@@ -84,7 +84,7 @@ Embeddings are not anonymous. Published inversion attacks [reconstruct the origi
 - Async operations support
 - Configurable distance metrics (`cosine`, `euclidean`, `squared_euclidean`)
 - Document ID tracking and management
-- Max marginal relevance search
+- Max marginal relevance search (Embedded and JS/TS)
 - Factory methods (`from_texts`, `from_documents`) for quick setup
 
 ## Key Classes
@@ -95,8 +95,8 @@ Implements the LangChain-compatible vector store interface. Supports:
 
 - `.add_texts()` / `.add_documents()`
 - `.similarity_search()` / `.similarity_search_with_score()`
-- `.max_marginal_relevance_search()`
-- `.get()` / `.list_ids()` / `.delete()`
+- `.max_marginal_relevance_search()` (Embedded and JS/TS)
+- `.get()` (Python SDK and JS/TS) / `.list_ids()` / `.delete()`
 - `.as_retriever()` for use in LangChain chains
 - Async variants (`.aadd_texts()`, `.asimilarity_search()`, etc.)
 - Reversible document ID tracking

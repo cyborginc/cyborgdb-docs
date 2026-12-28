@@ -90,8 +90,8 @@ index.upsert([
 
 # Upsert with items
 index.upsert([
-    {"id": "item_1", "vector": [0.1, 0.1, 0.1, 0.1], "contents": b'item_contents_here...'}, # Bytes
-    {"id": "item_2", "vector": [0.2, 0.2, 0.2, 0.2], "contents": "item_contents_here..."} # Text
+    {"id": "item_1", "vector": [0.1, 0.1, 0.1], "contents": b'item_contents_here...'}, # Bytes
+    {"id": "item_2", "vector": [0.2, 0.2, 0.2], "contents": "item_contents_here..."} # Text
 ], index_key=index_key)
 ```
 
@@ -117,6 +117,7 @@ It is primarily intended for benchmarking purposes (hence the use of `int` for I
 ```python
 def upsert(self,
            ids: Union[list[str], np.ndarray],
+           /,
            vectors: np.ndarray,
            *,
            index_key: bytes,

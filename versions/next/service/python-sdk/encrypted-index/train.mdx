@@ -23,14 +23,14 @@ index.train(
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `n_lists` | `int` | `None` (auto) | _(Optional)_ Number of IVF lists. `None` picks the square root of the vector count, rounded to a power of two. |
-| `batch_size` | `int` | `None` (ignored) | _(Optional)_ Vectors processed per training batch. |
-| `max_iters` | `int` | `None` (ignored) | _(Optional)_ Maximum clustering iterations. |
-| `tolerance` | `float` | `None` (ignored) | _(Optional)_ Convergence tolerance. |
+| `batch_size` | `int` | `None` (auto) | _(Optional)_ Vectors processed per training batch. |
+| `max_iters` | `int` | `None` (service default: `100`) | _(Optional)_ Maximum clustering iterations. |
+| `tolerance` | `float` | `None` (service default: `1e-6`) | _(Optional)_ Convergence tolerance. |
 | `max_memory` | `int` | `None` (ignored) | _(Optional)_ Memory cap for training, in MB. |
 
-<Warning>Only `n_lists` affects training today. The service accepts `batch_size`, `max_iters`, `tolerance`, and `max_memory` but doesn't pass them to training, so they have no effect.</Warning>
+<Warning>`max_memory` has no effect on training today. The service accepts it but training doesn't use it.</Warning>
 
-Parameter values aren't range-checked: an out-of-range value such as a negative list count is accepted, and training is skipped as described in [Requirements](#requirements).
+`0` for `n_lists` picks the number of lists automatically. A negative count raises `cyborgdb.ValidationError` (HTTP `400`).
 
 ### Requirements
 
@@ -40,7 +40,7 @@ Training only runs when all three hold:
 - It has at least twice as many vectors as `n_lists`.
 - The vector dimension is a **multiple of 32**, such as 384, 768, or 1536.
 
-<Warning>`train()` doesn't report a skipped or failed training run. If a requirement isn't met, or training fails on the service, `train()` still returns normally and the index stays untrained. Check [`is_trained()`](../getters#is_trained) after `train()` returns: an untrained index has `n_lists` of `1`. Queries on an untrained index still work.</Warning>
+<Warning>`train()` doesn't report a skipped training run. If the index has too few vectors, `train()` still returns normally and the index stays untrained. If the dimension isn't a multiple of 32, it raises `cyborgdb.ValidationError` (HTTP `400`); if training fails on the service, it raises the matching error, such as `cyborgdb.ServiceError`. Check [`is_trained()`](../getters#is_trained) after `train()` returns: an untrained index has `n_lists` of `1`. Queries on an untrained index still work.</Warning>
 
 ### Returns
 
@@ -56,7 +56,7 @@ Training only runs when all three hold:
         The index doesn't exist (HTTP `404`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError / cyborgdb.TransportError">
-        The service returns `5xx` or can't be reached. A failed training run doesn't raise; see [Requirements](#requirements).
+        The service returns `5xx` or can't be reached.
     </Accordion>
 </AccordionGroup>
 

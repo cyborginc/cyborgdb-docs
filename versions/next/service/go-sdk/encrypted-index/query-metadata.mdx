@@ -48,7 +48,6 @@ Any of these returns a `*ValidationError` (HTTP `400`) with the reason. Nested d
 |-------|------|-------------|
 | `Results` | `[]MetadataResult` | One entry per match, with `Id` and, when `Text` is set, a score (`GetScore()`, `HasScore()`). Higher scores are more relevant. |
 | `Ids` | `[]string` | The same IDs, in the same order. |
-| `Count` | `int32` | Number of matches returned. |
 
 ### Errors
 
@@ -79,7 +78,7 @@ if err != nil {
 }
 ids := res.Ids
 sort.Strings(ids) // unordered without OrderBy
-fmt.Println(res.Count, ids)
+fmt.Println(len(ids), ids)
 // Output: 2 [101 102]
 ```
 

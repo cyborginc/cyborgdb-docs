@@ -23,14 +23,14 @@ async train({
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `nLists` | `number` | `undefined` (auto) | _(Optional)_ Number of IVF lists. When omitted, the square root of the vector count, rounded to a power of two. |
-| `batchSize` | `number` | `undefined` (ignored) | _(Optional)_ Vectors processed per training batch. |
-| `maxIters` | `number` | `undefined` (ignored) | _(Optional)_ Maximum clustering iterations. |
-| `tolerance` | `number` | `undefined` (ignored) | _(Optional)_ Convergence tolerance. |
+| `batchSize` | `number` | `undefined` (auto) | _(Optional)_ Vectors processed per training batch. |
+| `maxIters` | `number` | `undefined` (service default: `100`) | _(Optional)_ Maximum clustering iterations. |
+| `tolerance` | `number` | `undefined` (service default: `1e-6`) | _(Optional)_ Convergence tolerance. |
 | `maxMemory` | `number` | `undefined` (ignored) | _(Optional)_ Memory cap for training, in MB. |
 
-<Warning>Only `nLists` affects training today. The service accepts `batchSize`, `maxIters`, `tolerance`, and `maxMemory` but doesn't pass them to training, so they have no effect.</Warning>
+<Warning>`maxMemory` has no effect on training today. The service accepts it but training doesn't use it.</Warning>
 
-Parameter values aren't range-checked. An out-of-range value such as `nLists: 0` is accepted and training is skipped as described in [Requirements](#requirements); a negative `nLists` makes `train()` resolve with `status: 'error'`.
+`0` for `nLists` picks the number of lists automatically. A negative count rejects with `CyborgDBValidationError` (HTTP `400`).
 
 ### Requirements
 
@@ -40,7 +40,7 @@ Training only runs when all three hold:
 - It has at least twice as many vectors as `nLists`.
 - The vector dimension is a **multiple of 32**, such as 384, 768, or 1536.
 
-<Warning>`train()` doesn't report a skipped or failed training run. If a requirement isn't met, `train()` still resolves with `{ status: 'success', message: "Index '...' trained successfully" }`. If training fails on the service, it resolves with `status: 'error'` instead of throwing. Either way, the index stays untrained. Check [`isTrained()`](../getters#istrained) after `train()` returns: an untrained index has `getNLists()` of `1`. Queries on an untrained index still work.</Warning>
+<Warning>`train()` doesn't report a skipped training run. If the index has too few vectors, `train()` still resolves with `status: 'success'` and the index stays untrained. If the dimension isn't a multiple of 32, it rejects with `CyborgDBValidationError` (HTTP `400`); if training fails on the service, it rejects with the matching error, such as `CyborgDBServiceError`. Check [`isTrained()`](../getters#istrained) after `train()` returns: an untrained index has `getNLists()` of `1`. Queries on an untrained index still work.</Warning>
 
 ### Returns
 
@@ -56,7 +56,7 @@ Training only runs when all three hold:
         The index doesn't exist (HTTP `404`).
     </Accordion>
     <Accordion title="CyborgDBServiceError">
-        The service returns `5xx`. A failed training run doesn't throw; see [Requirements](#requirements).
+        The service returns `5xx`.
     </Accordion>
 </AccordionGroup>
 

@@ -12,7 +12,7 @@ func (e *EncryptedIndex) ListIDs(ctx context.Context) (*ListIDsResponse, error)
 
 ### Returns
 
-`*ListIDsResponse` with `Ids []string` (all IDs in the index) and `Count int32`.
+`*ListIDsResponse` with `Ids []string`, all IDs in the index. Use `len(res.Ids)` for how many there are.
 
 ### Errors
 
@@ -34,7 +34,7 @@ res, err := index.ListIDs(ctx)
 if err != nil {
     log.Fatal(err)
 }
-fmt.Println(res.Count, slices.Contains(res.Ids, "doc1"))
+fmt.Println(len(res.Ids), slices.Contains(res.Ids, "doc1"))
 // Output: 3 true
 
 // Fetch items in batches of 100

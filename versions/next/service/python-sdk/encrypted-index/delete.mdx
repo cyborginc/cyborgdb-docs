@@ -24,7 +24,7 @@ index.delete(ids)
 
 <AccordionGroup>
     <Accordion title="cyborgdb.ValidationError">
-        The service rejects the request (HTTP `422`), for example when `ids` isn't a list of strings.
+        `ids` isn't a list of strings. Raised before the request is sent.
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
         The `index_key` or `api_key` is invalid (HTTP `401`).

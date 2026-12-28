@@ -71,7 +71,7 @@ client = cyborgdb.Client(
 
 </CodeGroup>
 
-<Info>`gpu_config` can only be set if running on a CUDA-enabled system with the CUDA driver installed. Use [`GPUConfig`](../../python/types#gpuconfig) to specify which operations (upsert, train, query) should use GPU acceleration.</Info>
+<Info>`gpu_config` can only be set if running on a CUDA-enabled system with the CUDA driver installed. Use [`GPUConfig`](../../python/types#gpuconfig) to specify which operations (upsert, train) should use GPU acceleration.</Info>
 
 By default, `cpu_threads` will use all available cores, and `gpu_config` will be `None` (no GPU acceleration).
 

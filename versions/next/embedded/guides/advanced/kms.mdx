@@ -19,13 +19,13 @@ Each index is encrypted with AES-256-GCM under a 32-byte KEK. The KMS envelope r
 - `"aws-kms"` — the KEK is wrapped via `kms.Encrypt` using an AWS KMS key.
 - `"none"` — no external wrapping; the caller supplies the plaintext KEK per request and nothing is stored.
 
-The envelope is described by a `KMSBlob`, whose fields are: `kms_name`, `provider`, `key_id`, `region` (strings), `wrapped_kek` (bytes), `version` (int), and `created_at` (unix epoch seconds).
+The envelope is described by a `KMSBlob`, whose fields are: `kms_name`, `provider`, `key_id`, `region` (strings), and `wrapped_kek` (bytes).
 
 ---
 
 ## Storing an Envelope
 
-Use `create_index_kms` for a strict insert (fails if an envelope already exists) or `push_index_kms` for an idempotent upsert. Both take a `config_location` ([`StorageConfig`](../../python/types)) identifying where the index keystore lives, the index name, and the `KMSBlob`.
+Pass the `KMSBlob` as `kms` to `create_index` to store it with a new index, or use `push_index_kms` to add or replace the envelope of an existing index. `push_index_kms` takes a `config_location` ([`StorageConfig`](../../python/types)) identifying where the index keystore lives, the index name, and the `KMSBlob`.
 
 <CodeGroup>
 ```python Python icon="python"
@@ -40,13 +40,13 @@ blob = cyborgdb.KMSBlob(
     key_id="arn:aws:kms:us-east-1:123456789012:key/abcd-...",
     region="us-east-1",
     wrapped_kek=b"...",  # KEK wrapped by the external KMS
-    version=1,
 )
 
-# Strict insert (fails if an envelope already exists for this index)
-cyborgdb.create_index_kms(config, "my_index", blob)
+# Store the envelope with a new index
+client = cyborgdb.Client(storage_config=config)
+index = client.create_index("my_index", index_key, dimension=768, kms=blob)
 
-# Idempotent upsert (creates or overwrites)
+# Add or replace the envelope of an existing index
 cyborgdb.push_index_kms(config, "my_index", blob)
 ```
 
@@ -54,22 +54,19 @@ cyborgdb.push_index_kms(config, "my_index", blob)
 
 ---
 
-## Reading and Deleting an Envelope
+## Reading an Envelope
 
-`get_index_kms` returns the stored `KMSBlob`; `delete_index_kms` removes it (idempotent). A service layer typically reads the envelope, unwraps the KEK with the external KMS, then uses the plaintext KEK when loading the index.
+`get_index_kms` returns the stored `KMSBlob`, or `None` if the index has no envelope. A service layer typically reads the envelope, unwraps the KEK with the external KMS, then uses the plaintext KEK when loading the index.
 
 <CodeGroup>
 ```python Python icon="python"
 # Read the envelope back
 blob = cyborgdb.get_index_kms(config, "my_index")
-print(blob.provider, blob.key_id, blob.version)
+print(blob.provider, blob.key_id)
 
 # ... unwrap blob.wrapped_kek with your KMS to recover the 32-byte KEK ...
 # index_key = kms_unwrap(blob.wrapped_kek)
 # index = client.load_index("my_index", index_key)
-
-# Delete the envelope (idempotent)
-cyborgdb.delete_index_kms(config, "my_index")
 ```
 
 </CodeGroup>

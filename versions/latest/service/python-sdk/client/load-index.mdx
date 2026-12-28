@@ -35,7 +35,7 @@ An `EncryptedIndex` bound to the loaded index.
         No index named `index_name` exists, or `index_key` doesn't match (HTTP `404`, in most cases).
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
-        `index_key` doesn't match an index that has vectors and is already in the service's cache, or the client's `api_key` is missing or invalid; or, for a KMS-backed index, its KMS slot is missing or the provider call fails (HTTP `401`).
+        `index_key` doesn't match an index that is already in the service's cache, or the client's `api_key` is missing or invalid; or, for a KMS-backed index, its KMS slot is missing or the provider call fails (HTTP `401`).
     </Accordion>
     <Accordion title="cyborgdb.ServiceError">
         The service returns `5xx`.
@@ -47,7 +47,7 @@ An `EncryptedIndex` bound to the loaded index.
 
 See [Errors](../errors) for the full hierarchy.
 
-<Note>A wrong key returns `cyborgdb.AuthenticationError` (HTTP `401`) when the index has vectors and the service already has it cached, and `cyborgdb.NotFoundError` (HTTP `404`) otherwise, for example on an empty index or right after the service restarts. Catch both when checking for a bad key.</Note>
+<Note>A wrong key returns `cyborgdb.AuthenticationError` (HTTP `401`) when the service already has the index cached, and `cyborgdb.NotFoundError` (HTTP `404`) otherwise, for example right after the service restarts. Catch both when checking for a bad key.</Note>
 
 ### Example Usage
 

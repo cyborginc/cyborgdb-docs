@@ -78,7 +78,7 @@ A query with exactly one vector always returns single results, even when it's se
 <AccordionGroup>
     <Accordion title="CyborgDBValidationError">
         - Neither `queryVectors` nor `queryContents` is passed, or a `Float32Array` is passed without `dimension`. Thrown before any request is sent.
-        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on an index without full-text fields, or an out-of-range `alpha`, `rrfK`, or `windowMult`. Other numeric parameters aren't range-checked.
+        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on an index without full-text fields, or an out-of-range `alpha`, `rrfK`, or `windowMult`. `topK` above `10000` is also rejected.
     </Accordion>
     <Accordion title="CyborgDBAuthenticationError">
         The `indexKey` or `apiKey` is invalid (HTTP `401`).

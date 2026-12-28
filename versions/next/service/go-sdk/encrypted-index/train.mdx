@@ -21,14 +21,14 @@ All fields are pointers; `nil` uses the service default. Pass `cyborgdb.TrainPar
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `NLists` | `*int32` | `nil` (auto) | Number of IVF lists. When `nil`, the square root of the vector count, rounded to a power of two. |
-| `BatchSize` | `*int32` | `nil` (ignored) | Vectors processed per training batch. |
-| `MaxIters` | `*int32` | `nil` (ignored) | Maximum clustering iterations. |
-| `Tolerance` | `*float64` | `nil` (ignored) | Convergence tolerance. |
+| `BatchSize` | `*int32` | `nil` (auto) | Vectors processed per training batch. |
+| `MaxIters` | `*int32` | `nil` (service default: `100`) | Maximum clustering iterations. |
+| `Tolerance` | `*float64` | `nil` (service default: `1e-6`) | Convergence tolerance. |
 | `MaxMemory` | `*int32` | `nil` (ignored) | Memory cap for training, in MB. |
 
-<Warning>Only `NLists` affects training today. The service accepts `BatchSize`, `MaxIters`, `Tolerance`, and `MaxMemory` but doesn't pass them to training, so they have no effect.</Warning>
+<Warning>`MaxMemory` has no effect on training today. The service accepts it but training doesn't use it.</Warning>
 
-Parameter values aren't range-checked: an out-of-range value such as a negative list count is accepted, and training is skipped as described in [Requirements](#requirements).
+`0` for `NLists` picks the number of lists automatically. A negative count returns `*ValidationError` (HTTP `400`).
 
 ### Requirements
 
@@ -38,7 +38,7 @@ Training only runs when all three hold:
 - It has at least twice as many vectors as `NLists`.
 - The vector dimension is a **multiple of 32**, such as 384, 768, or 1536.
 
-<Warning>`Train` doesn't report a skipped or failed training run. If a requirement isn't met, or training fails on the service, `Train` still returns `nil` and the index stays untrained. Check [`IsTrained`](../getters#istrained) after `Train` returns: an untrained index has `NLists` of `1`. Queries on an untrained index still work.</Warning>
+<Warning>`Train` doesn't report a skipped training run. If the index has too few vectors, `Train` still returns `nil` and the index stays untrained. If the dimension isn't a multiple of 32, it returns `*ValidationError` (HTTP `400`); if training fails on the service, it returns the matching error, such as `*ServiceError`. Check [`IsTrained`](../getters#istrained) after `Train` returns: an untrained index has `NLists` of `1`. Queries on an untrained index still work.</Warning>
 
 ### Returns
 
@@ -51,10 +51,10 @@ Training only runs when all three hold:
         The client isn't using the root key (HTTP `401`/`403`). Training requires the root key.
     </Accordion>
     <Accordion title="*NotFoundError">
-        The index doesn't exist (HTTP `404`). A wrong key gives `*NotFoundError` or `*AuthenticationError`, as described in [Load Index](../client/load-index#errors).
+        The index doesn't exist (HTTP `404`). A wrong key gives `*AuthenticationError`.
     </Accordion>
     <Accordion title="*ServiceError / *TransportError">
-        The service returns `5xx` or can't be reached. A failed training run doesn't return an error; see [Requirements](#requirements).
+        The service returns `5xx` or can't be reached.
     </Accordion>
 </AccordionGroup>
 

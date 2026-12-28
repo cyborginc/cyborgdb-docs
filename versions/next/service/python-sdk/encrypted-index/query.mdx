@@ -69,7 +69,7 @@ A query with exactly one vector always returns single results, even when it's se
     </Accordion>
     <Accordion title="cyborgdb.ValidationError">
         - A NumPy `query_vectors` array is not 1-D or 2-D. Raised before any request is sent.
-        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on an index without full-text fields, an out-of-range `alpha`, `rrf_k`, or `window_mult`, or an `include` value other than `"distance"` / `"metadata"` (the error names the bad value and lists the accepted ones). Other numeric parameters aren't range-checked.
+        - The service rejects the query (HTTP `400`/`422`): wrong vector dimension, `text` on an index without full-text fields, an out-of-range `alpha`, `rrf_k`, or `window_mult`, or an `include` value other than `"distance"` / `"metadata"` (the error names the bad value and lists the accepted ones). `top_k` above `10000` is also rejected.
     </Accordion>
     <Accordion title="cyborgdb.AuthenticationError">
         The `index_key` or `api_key` is invalid (HTTP `401`).

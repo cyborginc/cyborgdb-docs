@@ -109,7 +109,7 @@ Creates a CyborgVectorStore instance from a list of texts.
         | `index_name` | `str` | Name of the index (default: "langchain_index") |
         | `index_key` | `bytes` | 32-byte encryption key (required) |
         | `api_key` | `str` | API key for CyborgDB (required) |
-        | `base_url` | `str` | Base URL of CyborgDB microservice (required) |
+        | `base_url` | `str` | Base URL of CyborgDB microservice (default: `"http://localhost:8000"`) |
         | `verify_ssl` | `bool` | _(Optional)_ SSL verification |
         | `metric` | `str` | Distance metric (default: "cosine") |
 
@@ -185,6 +185,6 @@ Creates a CyborgVectorStore instance from a list of texts.
 
 <AccordionGroup>
     <Accordion title="ValueError">
-        - Throws if index_key is not provided
+        - Throws if index_key is not provided (Embedded). The Python SDK raises `TypeError` instead.
     </Accordion>
 </AccordionGroup>

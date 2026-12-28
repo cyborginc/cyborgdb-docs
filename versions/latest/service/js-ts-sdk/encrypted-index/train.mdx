@@ -29,7 +29,7 @@ async train({
 
 <Warning>Only `nLists` affects training today. The service accepts `batchSize`, `maxIters`, `tolerance`, and `maxMemory` but doesn't pass them to training, so they have no effect.</Warning>
 
-Parameter values aren't range-checked. An out-of-range value such as `nLists: 0` is accepted and training is skipped as described in [Requirements](#requirements); a negative `nLists` makes `train()` resolve with `status: 'error'`.
+Parameter values aren't range-checked. `nLists: 0` picks the number of lists automatically, as when it's omitted. An `nLists` too large for the index is accepted and training is skipped as described in [Requirements](#requirements); a negative `nLists` makes `train()` resolve with `status: 'error'`.
 
 ### Requirements
 

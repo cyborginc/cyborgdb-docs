@@ -20,27 +20,13 @@ Customer-managed keys (CMK) are supported via `"aws-kms"`, not yet for the other
 By default the plaintext KEK lives in caller process memory; the wrapped KEK lives next to the index keystore ([`StorageConfig`](./types#storageconfig)).
 </Note>
 
-All functions take a `config_location` ([`StorageConfig`](./types#storageconfig)) identifying where the index keystore lives, plus the index name.
+Both functions take a `config_location` ([`StorageConfig`](./types#storageconfig)) identifying where the index keystore lives, plus the index name.
 
 ---
 
-## create_index_kms
+## Storing an envelope at creation
 
-Creates a KMS envelope for an index. **Strict insert** — fails if an envelope already exists for `index_name`.
-
-```python
-def create_index_kms(config_location: StorageConfig,
-                     index_name: str,
-                     blob: KMSBlob)
-```
-
-### Parameters
-
-| Parameter | Type | Description |
-|-------------------|--------------------|-----------------------|
-| `config_location` | [`StorageConfig`](./types#storageconfig) | Backing store where the index keystore lives. |
-| `index_name` | `str` | Name of the index the envelope belongs to. |
-| `blob` | [`KMSBlob`](./types#kmsblob) | The KMS envelope to store. |
+Pass the envelope to [`create_index()`](./client/create-index) as the keyword argument `kms`. It is stored with the new index. To add or replace an envelope later, use [`push_index_kms`](#push_index_kms).
 
 ### Example Usage
 
@@ -48,6 +34,7 @@ def create_index_kms(config_location: StorageConfig,
 import cyborgdb_core as cyborgdb
 
 config = cyborgdb.StorageConfig.disk("/tmp/cyborgdb")
+client = cyborgdb.Client(storage_config=config)
 
 blob = cyborgdb.KMSBlob(
     kms_name="prod-kms",
@@ -55,17 +42,16 @@ blob = cyborgdb.KMSBlob(
     key_id="arn:aws:kms:us-east-1:123456789012:key/abcd-...",
     region="us-east-1",
     wrapped_kek=b"...",  # KEK wrapped by the external KMS
-    version=1,
 )
 
-cyborgdb.create_index_kms(config, "my_index", blob)
+index = client.create_index("my_index", index_key, dimension=768, kms=blob)
 ```
 
 ---
 
 ## push_index_kms
 
-Stores a KMS envelope for an index. **Idempotent upsert** — creates the envelope if missing, otherwise overwrites it.
+Stores a KMS envelope for an index. **Idempotent upsert** — creates the envelope if missing, otherwise overwrites it. The index must already exist; otherwise, it raises `NotFoundError`.
 
 ```python
 def push_index_kms(config_location: StorageConfig,
@@ -86,7 +72,6 @@ def push_index_kms(config_location: StorageConfig,
 ```python
 # Rotate the wrapped KEK without caring whether an envelope already exists
 blob.wrapped_kek = b"...new wrapped kek..."
-blob.version = 2
 cyborgdb.push_index_kms(config, "my_index", blob)
 ```
 
@@ -120,43 +105,18 @@ if blob is None:
     # Index exists but is SDK-supplied-KEK: no envelope stored.
     ...
 else:
-    print(blob.provider, blob.key_id, blob.version)
-```
-
----
-
-## delete_index_kms
-
-Deletes the KMS envelope for an index. **Idempotent** — deleting a non-existent envelope is a no-op.
-
-```python
-def delete_index_kms(config_location: StorageConfig,
-                    index_name: str)
-```
-
-### Parameters
-
-| Parameter | Type | Description |
-|-------------------|--------------------|-----------------------|
-| `config_location` | [`StorageConfig`](./types#storageconfig) | Backing store where the index keystore lives. |
-| `index_name` | `str` | Name of the index the envelope belongs to. |
-
-### Example Usage
-
-```python
-cyborgdb.delete_index_kms(config, "my_index")
+    print(blob.provider, blob.key_id)
 ```
 
 ---
 
 ## Rotation
 
-To rotate the wrapped KEK, re-wrap it with your external KMS and store the new envelope with [`push_index_kms`](#push_index_kms) (an idempotent upsert), bumping `version`:
+To rotate the wrapped KEK, re-wrap it with your external KMS and store the new envelope with [`push_index_kms`](#push_index_kms) (an idempotent upsert):
 
 ```python
 blob = cyborgdb.get_index_kms(config, "my_index")
 blob.wrapped_kek = b"...newly wrapped kek..."
-blob.version += 1
 cyborgdb.push_index_kms(config, "my_index", blob)
 ```
 

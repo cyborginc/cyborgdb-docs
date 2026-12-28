@@ -85,7 +85,6 @@ def push_index_kms(config_location: StorageConfig,
 ```python
 # Rotate the wrapped KEK without caring whether an envelope already exists
 blob.wrapped_kek = b"...new wrapped kek..."
-blob.version = 2
 cyborgdb.push_index_kms(config, "my_index", blob)
 ```
 
@@ -146,12 +145,11 @@ cyborgdb.delete_index_kms(config, "my_index")
 
 ## Rotation
 
-To rotate the wrapped KEK, re-wrap it with your external KMS and store the new envelope with [`push_index_kms`](#push_index_kms) (an idempotent upsert), bumping `version`:
+To rotate the wrapped KEK, re-wrap it with your external KMS and store the new envelope with [`push_index_kms`](#push_index_kms) (an idempotent upsert):
 
 ```python
 blob = cyborgdb.get_index_kms(config, "my_index")
 blob.wrapped_kek = b"...newly wrapped kek..."
-blob.version += 1
 cyborgdb.push_index_kms(config, "my_index", blob)
 ```
 

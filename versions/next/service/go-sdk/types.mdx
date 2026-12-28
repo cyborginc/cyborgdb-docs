@@ -76,7 +76,6 @@ Set `VectorItem.Contents` with `item.SetContentsString(s)`, as shown in [Upsert]
 type QueryMetadataResponse struct {
     Results []MetadataResult // Id, plus a score when Text is set
     Ids     []string
-    Count   int32
 }
 
 type MetadataResult struct {
@@ -206,8 +205,8 @@ fmt.Println(time.UnixMilli(ms).UTC())
 | `QueryInput` | Interface implemented by `QueryParams` and `BinaryQueryParams` | [`Query`](./encrypted-index/query) |
 | `QueryMetadataParams` | `Filters`, `TopK`, `OrderBy`, `Ascending *bool`, and the text-search fields | [`QueryMetadata`](./encrypted-index/query-metadata) |
 | `TrainParams` | `NLists`, `BatchSize`, `MaxIters`, `MaxMemory` (`*int32`), `Tolerance` (`*float64`) | [`Train`](./encrypted-index/train) |
-| `GetResponse` | `Results []GetResultItemModel`: `Id`, `Vector`, `Metadata`, `GetContents()` | [`Get`](./encrypted-index/get) |
-| `ListIDsResponse` | `Ids []string`, `Count int32` | [`ListIDs`](./encrypted-index/list-ids) |
+| `GetResponse` | `Results []GetResultItemModel`: `Id`, `Vector`, `Metadata`, `GetDocument()` | [`Get`](./encrypted-index/get) |
+| `ListIDsResponse` | `Ids []string` | [`ListIDs`](./encrypted-index/list-ids) |
 | `CreatedUser` | `UserID`, `APIKey` (`string`) | [`CreateUser`](./encrypted-index/users) |
 | `UserInfo` | `UserID string`, `Permissions []string` | [`ListUsers`](./encrypted-index/users) |
 | `SampleDataset`, `SampleFilter`, `LoadSampleDatasetOptions` | See [Load Sample Dataset](./load-sample-dataset) | `LoadSampleDataset` |
